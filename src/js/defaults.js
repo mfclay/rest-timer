@@ -1,6 +1,7 @@
-// Shown at the bottom of Settings. Raise it in every PR that changes the app, so it's
-// easy to tell which version a phone is running.
-const APP_VERSION = '1.2';
+// Shown at the bottom of Settings, to tell which version a phone is running. The build
+// fills these in: the version from package.json, and the start of the source hash.
+const APP_VERSION = '{{version}}';
+const APP_BUILD = '{{build}}';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.

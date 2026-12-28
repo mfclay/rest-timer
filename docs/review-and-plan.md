@@ -9,7 +9,7 @@ B12–B15 are new.
 
 Line numbers refer to `index.html` as it stood on `main` at `0f19ae8` plus the uncommitted
 favicon `<link>` (line 7). Earlier edits shift them, so search for the function name if a
-number looks off.
+number looks off. The code now lives in `src/js/`.
 
 ---
 
@@ -18,9 +18,9 @@ number looks off.
 - **Keep the current UI.** The owner built the clean, minimal interface over many rounds and
   likes it. Don't restyle anything this plan doesn't call for. New UI must stay out of the main
   screen during a workout.
-- **Keep it one file with no framework and no build step**, as `REST-TIMER.md` says. Internal
-  restructuring is fine and expected.
-- **Raise `APP_VERSION`** (top of the script in `index.html`) in every PR that changes the app.
+- **Edit `src/`, never `index.html`.** The build joins `src/` into the one file that ships (decided
+  2026-12-28). Still no framework and no runtime dependencies. See `REST-TIMER.md`.
+- **Raise `version` in `package.json`** in every PR that changes the app, then rebuild.
   It shows at the bottom of Settings, so the owner can tell which version their phone has.
 - **Use US English** in code comments, commit messages and docs.
 - **Branches use bare kebab-case names with no prefix**, e.g. `fix-pause-and-live-session`,
@@ -32,8 +32,8 @@ number looks off.
   separate `file://` storage, so local testing can't damage real history. Still, any change to
   load, migrate or import code must keep old data readable: test it against a JSON export of the
   real history before shipping.
-- **There's no test suite.** Each phase lists manual checks. Run them in a browser at desktop
-  width and at phone width (≤599px uses the tabbed layout).
+- **Turn each phase's manual checks into tests** in `tests/` where a desktop browser can run them
+  (`npm test`). The phone layout is ≤599px. Sound, screen wake and installing still need a phone.
 
 ### Work already in progress elsewhere
 
@@ -397,7 +397,7 @@ Branch: `docs-and-cleanup`
    - the backup format
    - the core feature
    - the new code organization (`transition`, `ACTIONS`)
-3. H3: add a root `AGENTS.md` (and a `CLAUDE.md` containing `@AGENTS.md`, if that's the pattern
+3. H3: done with the source split. Original item: add a root `AGENTS.md` (and a `CLAUDE.md` containing `@AGENTS.md`, if that's the pattern
    the other branch set up) pointing at `REST-TIMER.md` and repeating the ground rules above.
 4. H5: delete `ideas.md` or move its purpose into `REST-TIMER.md`'s "reasonable to add" list.
 5. H6: trim the worklog's deploy details.
@@ -412,7 +412,8 @@ Branch: `docs-and-cleanup`
 |---|---|
 | 0 Prep | Favicon shipped. Still open: the `agents-md` worktree, the history backup |
 | 1 Transitions, pause, live session (and B3) | Shipped in version 1.1 |
-| 2 Small bugs | Built on `fix-small-bugs` as version 1.2 |
+| 2 Small bugs | Shipped in version 1.2 |
+| Source files, build and tests (added 2026-12-28) | Built on `split-source-and-add-tests` as version 1.3.0 |
 | 3 Delegated handlers | Not started |
 | 4 Schema, backup, import | Not started |
 | 5 Core workout tracking | Not started |

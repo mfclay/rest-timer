@@ -5,7 +5,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-document.getElementById('app-version').textContent = `Version ${APP_VERSION}`;
+document.getElementById('app-version').textContent = `Version ${APP_VERSION} · ${APP_BUILD}`;
 
 // Initial render, then pick up a session that was in progress
 render();
