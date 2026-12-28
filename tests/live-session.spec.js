@@ -26,7 +26,7 @@ test('a reload keeps a pause, and changes to weight, reps, notes and sets', asyn
   await app.page.locator('.session-rail-item').click();
   await app.page.locator('#edit-reps').selectOption('12');
   await app.page.locator('#edit-set-modal').getByRole('button', { name: 'Save' }).click();
-  await app.page.evaluate(() => openNotes());
+  await app.openNotes();
   await app.page.fill('#notes-textarea', 'felt good');
   await app.page.locator('#notes-modal').getByRole('button', { name: 'Save' }).click();
   await app.wait(7.3);

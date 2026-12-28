@@ -11,12 +11,12 @@ test('shortcuts do nothing behind an open dialog', async ({ app }) => {
 
 test('notes are kept however the dialog closes, even before a session starts', async ({ app }) => {
   await app.open();
-  await app.page.getByRole('button', { name: 'Notes' }).click();
+  await app.openNotes();
   await app.page.fill('#notes-textarea', 'before');
   await app.press('Escape');
   await app.press('Space');
   expect(await app.state()).toMatchObject({ mode: 'lifting', sessionNotes: 'before' });
-  await app.page.getByRole('button', { name: 'Notes' }).click();
+  await app.openNotes();
   await app.page.fill('#notes-textarea', 'during');
   await app.page.locator('#notes-modal').click({ position: { x: 5, y: 5 } });
   await expect(app.shown('notes-modal')).toHaveCount(0);

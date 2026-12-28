@@ -17,8 +17,12 @@ class App {
   }
   // `now` is Denver time. `store` is what's in localStorage before the app loads.
   async open({ now = '2026-12-28T10:00:00', store = {} } = {}) {
-    await this.page.clock.install({ time: new Date(`${now}-07:00`) });
+    const time = Date.parse(`${now}-07:00`);
+    await this.page.clock.install({ time: time - 60_000 });
     await this.page.goto(URL_);
+    // Freeze the clock. Otherwise it also runs in real time, and results depend on how
+    // fast the machine is. From here on, only wait() moves it.
+    await this.page.clock.pauseAt(time);
     if (Object.keys(store).length > 0) {
       await this.page.evaluate((s) => {
         for (const [k, v] of Object.entries(s)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
@@ -45,9 +49,14 @@ class App {
   settings() { return this.page.evaluate(() => JSON.parse(JSON.stringify(SETTINGS))); }
   stored(key) { return this.page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key); }
   shown(id) { return this.page.locator(`#${id}.show`); }
+  // Both dialogs focus a field a moment after opening
   async openEnd() {
     await this.page.locator('#end-btn').click();
-    await this.wait(0.1); // the dialog focuses its first field after a moment
+    await this.wait(0.1);
+  }
+  async openNotes() {
+    await this.page.getByRole('button', { name: 'Notes' }).click();
+    await this.wait(0.1);
   }
   async end() {
     await this.openEnd();
