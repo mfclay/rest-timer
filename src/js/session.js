@@ -1,0 +1,226 @@
+// ============== ACTIONS ==============
+function primaryAction() {
+  if (STATE.mode === 'ready') beginSession();
+  else if (STATE.mode === 'lifting') finishLifting();
+  else if (STATE.mode === 'resting') startNextSet();
+}
+
+function togglePause() {
+  if (STATE.mode === 'ready') return;
+  if (STATE.paused) {
+    // Resume — shift modeStart forward by the paused duration so the timer continues from where it was
+    const pausedDuration = Date.now() - STATE.pausedAt;
+    STATE.modeStart += pausedDuration;
+    STATE.paused = false;
+    STATE.pausedAt = null;
+  } else {
+    STATE.paused = true;
+    STATE.pausedAt = Date.now();
+  }
+  saveLiveSession();
+  render();
+}
+
+let editingSetIndex = null;
+
+function openEditLastSet() {
+  if (STATE.setsThisSession.length === 0) return;
+  editSetByIndex(STATE.setsThisSession.length - 1);
+}
+
+function editSetByIndex(idx) {
+  const set = STATE.setsThisSession[idx];
+  if (!set) return;
+  editingSetIndex = idx;
+
+  const exercises = Object.keys(SETTINGS.targets);
+  const exSel = document.getElementById('edit-exercise-select');
+  const exCustom = document.getElementById('edit-exercise-custom');
+  exSel.innerHTML = exercises.map(e => `<option value="${e}" ${e === set.exercise ? 'selected' : ''}>${e}</option>`).join('')
+    + `<option value="__custom__">Custom…</option>`;
+  if (set.exercise && !exercises.includes(set.exercise)) {
+    exSel.value = '__custom__';
+    exCustom.value = set.exercise;
+    exCustom.style.display = '';
+  } else {
+    exCustom.style.display = 'none';
+    exCustom.value = '';
+  }
+
+  const weights = [...(SETTINGS.quickWeights[set.exercise] || [])];
+  if (set.weight != null && !weights.includes(set.weight)) weights.push(set.weight);
+  weights.sort((a, b) => a - b);
+  const weightSel = document.getElementById('edit-weight');
+  weightSel.innerHTML = weights.map(w => `<option value="${w}" ${w === set.weight ? 'selected' : ''}>${w}</option>`).join('');
+
+  const reps = [...SETTINGS.quickReps];
+  if (set.reps != null && !reps.includes(set.reps)) reps.push(set.reps);
+  reps.sort((a, b) => a - b);
+  const repsSel = document.getElementById('edit-reps');
+  repsSel.innerHTML = reps.map(r => `<option value="${r}" ${r === set.reps ? 'selected' : ''}>${r}</option>`).join('');
+
+  openModal('edit-set-modal');
+}
+
+function onEditExerciseChange() {
+  const sel = document.getElementById('edit-exercise-select');
+  const custom = document.getElementById('edit-exercise-custom');
+  const isCustom = sel.value === '__custom__';
+  custom.style.display = isCustom ? '' : 'none';
+  if (isCustom) { custom.value = ''; custom.focus(); }
+  // Refresh weight options for the newly selected exercise
+  const ex = isCustom ? null : sel.value;
+  const weights = [...(SETTINGS.quickWeights[ex] || [])];
+  weights.sort((a, b) => a - b);
+  document.getElementById('edit-weight').innerHTML = weights.map(w => `<option value="${w}">${w}</option>`).join('');
+}
+
+function saveEditedSet() {
+  if (editingSetIndex === null) return;
+  const set = STATE.setsThisSession[editingSetIndex];
+  if (!set) return;
+  const exSel = document.getElementById('edit-exercise-select');
+  const ex = exSel.value === '__custom__'
+    ? document.getElementById('edit-exercise-custom').value.trim()
+    : exSel.value;
+  if (ex && !SETTINGS.targets[ex]) {
+    SETTINGS.targets[ex] = DEFAULT_REST_SECONDS;
+    SETTINGS.quickWeights[ex] = defaultQuickWeights();
+    saveSettings();
+  }
+  const w = parseFloat(document.getElementById('edit-weight').value);
+  const r = parseInt(document.getElementById('edit-reps').value, 10);
+  if (ex) set.exercise = ex;
+  set.weight = isNaN(w) ? null : w;
+  set.reps = isNaN(r) ? null : r;
+  editingSetIndex = null;
+  closeModal('edit-set-modal');
+  saveLiveSession();
+  render();
+}
+
+// Every mode change goes through here. It always clears a pause, so a paused timer
+// can't leak into the next set. Log the set or rest being closed *before* calling it:
+// those durations depend on the mode's start time and pause.
+function transition(nextMode) {
+  STATE.mode = nextMode;
+  STATE.modeStart = nextMode === 'ready' ? null : Date.now();
+  STATE.paused = false;
+  STATE.pausedAt = null;
+  STATE.lastWarningPlayed = null;
+  saveLiveSession();
+  render();
+}
+
+function logCurrentSet() {
+  STATE.setsThisSession.push({
+    setNum: STATE.currentSetNumber,
+    exercise: STATE.currentExercise,
+    weight: STATE.currentWeight,
+    reps: STATE.currentReps,
+    liftDuration: secondsInMode(),
+    restAfter: null,
+    timestamp: Date.now(),
+  });
+}
+
+// Record the rest that just ended on the set it followed
+function closeRest() {
+  const lastSet = STATE.setsThisSession[STATE.setsThisSession.length - 1];
+  if (lastSet) lastSet.restAfter = secondsInMode();
+}
+
+function discardSet() {
+  if (STATE.mode === 'ready') return;
+  if (!confirm('Discard this set? It will not be logged to history.')) return;
+  // While lifting, no set has been logged yet, so restarting the lift is enough.
+  // While resting, the last logged set is the one being discarded.
+  if (STATE.mode === 'resting') STATE.setsThisSession.pop();
+  transition('lifting');
+}
+
+function beginSession() {
+  STATE.sessionStart = Date.now();
+  STATE.currentSetNumber = 1;
+  STATE.setsThisSession = [];
+  const firstEx = Object.keys(SETTINGS.targets)[0];
+  STATE.currentExercise = firstEx;
+  STATE.currentWeight = SETTINGS.quickWeights[firstEx]?.[0] ?? null;
+  STATE.currentReps = SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] ?? null);
+  transition('lifting');
+  startTimer();
+  startElapsed();
+  requestWakeLock();
+}
+
+function finishLifting() {
+  logCurrentSet();
+  transition('resting');
+}
+
+function startNextSet() {
+  closeRest();
+  STATE.currentSetNumber++;
+  transition('lifting');
+}
+
+function startTimer() {
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(updateTimer, 100);
+  updateTimer();
+}
+function startElapsed() {
+  if (elapsedInterval) clearInterval(elapsedInterval);
+  elapsedInterval = setInterval(updateElapsed, 1000);
+  updateElapsed();
+}
+// Session length is wall-clock time: unlike lift and rest, it includes pauses
+function updateElapsed() {
+  if (!STATE.sessionStart) return;
+  const sec = Math.floor((Date.now() - STATE.sessionStart) / 1000);
+  document.getElementById('elapsed-val').textContent = fmtTimeLong(sec);
+}
+
+// Which rest cue applies after this many seconds: null, 'target' or 'over'
+function restCue(elapsed) {
+  const target = getRestTarget();
+  if (elapsed >= target + 15) return 'over'; // amber kicks in 15s after target
+  if (elapsed >= target) return 'target';
+  return null;
+}
+
+function updateTimer() {
+  if (!STATE.modeStart || STATE.mode === 'ready') return;
+  const elapsed = secondsInMode();
+  const timer = document.getElementById('timer');
+  const label = document.getElementById('state-label');
+  timer.textContent = fmtTime(elapsed);
+
+  if (STATE.paused) {
+    timer.className = 'timer paused';
+    return;
+  }
+
+  if (STATE.mode === 'resting') {
+    const cue = restCue(elapsed);
+    if (cue === 'over') {
+      timer.className = 'timer amber target-reached';
+      label.className = 'state-label amber';
+      label.textContent = 'OVER REST';
+      if (STATE.lastWarningPlayed !== 'over') {
+        chimeOver();
+        STATE.lastWarningPlayed = 'over';
+      }
+    } else if (cue === 'target') {
+      timer.className = 'timer green target-reached';
+      if (STATE.lastWarningPlayed !== 'target') {
+        chimeTarget();
+        STATE.lastWarningPlayed = 'target';
+      }
+    } else {
+      timer.className = 'timer green';
+    }
+  } else {
+    timer.className = 'timer';
+  }
+}

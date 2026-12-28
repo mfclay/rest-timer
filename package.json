@@ -1,0 +1,11 @@
+{
+  "name": "rest-timer",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check",
+    "test": "npm run check && playwright test"
+  }
+}
