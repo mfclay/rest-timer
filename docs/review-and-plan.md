@@ -20,6 +20,8 @@ number looks off.
   screen during a workout.
 - **Keep it one file with no framework and no build step**, as `REST-TIMER.md` says. Internal
   restructuring is fine and expected.
+- **Raise `APP_VERSION`** (top of the script in `index.html`) in every PR that changes the app.
+  It shows at the bottom of Settings, so the owner can tell which version their phone has.
 - **Use US English** in code comments, commit messages and docs.
 - **Branches use bare kebab-case names with no prefix**, e.g. `fix-pause-and-live-session`,
   `core-workout-tracking`. Never `feat/…` or `fix/…`.
