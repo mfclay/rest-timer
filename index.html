@@ -1242,6 +1242,20 @@
   </div>
 </div>
 
+<!-- UNFINISHED SESSION MODAL (shown on load; can't be dismissed without choosing) -->
+<div id="stale-modal" class="modal-backdrop">
+  <div class="modal" style="max-width: 440px;">
+    <div class="modal-header">
+      <div class="modal-title">Unfinished session</div>
+    </div>
+    <div id="stale-summary" style="font-size:14px; line-height:1.6; color:var(--text-muted);"></div>
+    <div class="modal-actions">
+      <button class="modal-btn danger" onclick="discardStaleSession()">Discard</button>
+      <button id="stale-save-btn" class="modal-btn primary" onclick="saveStaleSession()">Save to history</button>
+    </div>
+  </div>
+</div>
+
 <!-- EDIT LAST SET MODAL -->
 <div id="edit-set-modal" class="modal-backdrop">
   <div class="modal" style="max-width: 460px;">
@@ -1354,6 +1368,7 @@ const STATE = {
   setsThisSession: [],
   sessionNotes: '',
   sessionName: '',
+  sessionCore: '', // core workout note; saved with the live session, no UI for it yet
   lastWarningPlayed: null, // 'target' | 'over' | null
   paused: false,
   pausedAt: null, // timestamp when pause started
@@ -1380,11 +1395,48 @@ function loadHistory() {
 }
 function saveHistory() { localStorage.setItem('rt-history', JSON.stringify(history)); }
 
+// The session in progress is saved on every change, so a reload (or the phone
+// dropping the tab between sets) picks up where it left off.
+const LIVE_KEY = 'rt-live';
+const LIVE_FIELDS = [
+  'mode', 'sessionStart', 'modeStart', 'currentSetNumber',
+  'currentExercise', 'currentWeight', 'currentReps', 'setsThisSession',
+  'sessionName', 'sessionNotes', 'sessionCore', 'paused', 'pausedAt',
+];
+// After this long with no activity, ask about the session instead of resuming it.
+const STALE_SESSION_MS = 3 * 60 * 60 * 1000;
+
+// Does nothing in 'ready': another tab, or a stale session waiting on an answer,
+// may still own the stored copy. Only resetSession and the stale prompt remove it.
+function saveLiveSession() {
+  if (STATE.mode === 'ready') return;
+  const live = { savedAt: Date.now() };
+  LIVE_FIELDS.forEach(k => { live[k] = STATE[k]; });
+  try { localStorage.setItem(LIVE_KEY, JSON.stringify(live)); }
+  catch (e) { console.log('Could not save the live session:', e); }
+}
+
+function readLiveSession() {
+  try {
+    const live = JSON.parse(localStorage.getItem(LIVE_KEY));
+    const usable = live
+      && (live.mode === 'lifting' || live.mode === 'resting')
+      && [live.savedAt, live.sessionStart, live.modeStart].every(Number.isFinite)
+      && (!live.paused || Number.isFinite(live.pausedAt))
+      && Array.isArray(live.setsThisSession);
+    return usable ? live : null;
+  } catch (e) { return null; }
+}
+
 function getRestTarget() {
   return SETTINGS.globalRest ?? SETTINGS.targets[STATE.currentExercise] ?? 180;
 }
 
 // ============== TIME UTILS ==============
+// The clock for lift and rest durations: it stops while paused.
+function effectiveNow() { return STATE.paused ? STATE.pausedAt : Date.now(); }
+function secondsInMode() { return Math.floor((effectiveNow() - STATE.modeStart) / 1000); }
+
 function fmtTime(seconds) {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -1406,9 +1458,28 @@ function parseTimeStr(str) {
 
 // ============== AUDIO ==============
 let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+// Browsers keep audio suspended until the user interacts with the page. A restored
+// session can reach its rest target before that, so unlock on any click or key.
+function unlockAudio() {
+  if (SETTINGS.sound && getAudioCtx().state !== 'running') audioCtx.resume().catch(() => {});
+}
+document.addEventListener('click', unlockAudio, true);
+document.addEventListener('keydown', unlockAudio, true);
+
 function beep(freq = 880, duration = 0.18, volume = 0.15) {
   if (!SETTINGS.sound) return;
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (getAudioCtx().state === 'running') { playTone(freq, duration, volume); return; }
+  // Still suspended: play only if audio starts right away. A late chime is misleading.
+  const requestedAt = Date.now();
+  audioCtx.resume().then(() => {
+    if (Date.now() - requestedAt < 1000) playTone(freq, duration, volume);
+  }).catch(() => {});
+}
+function playTone(freq, duration, volume) {
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
   osc.type = 'sine';
@@ -1426,6 +1497,7 @@ function chimeOver() { beep(440, 0.4, 0.1); }
 // ============== WAKE LOCK ==============
 async function requestWakeLock() {
   if (!SETTINGS.wake) return;
+  if (wakeLock && !wakeLock.released) return;
   try {
     if ('wakeLock' in navigator) {
       wakeLock = await navigator.wakeLock.request('screen');
@@ -1670,6 +1742,7 @@ function togglePause() {
     STATE.paused = true;
     STATE.pausedAt = Date.now();
   }
+  saveLiveSession();
   render();
 }
 
@@ -1747,77 +1820,74 @@ function saveEditedSet() {
   set.reps = isNaN(r) ? null : r;
   editingSetIndex = null;
   closeModal('edit-set-modal');
+  saveLiveSession();
   render();
 }
 
-function discardSet() {
-  if (STATE.mode === 'ready') return;
-  if (!confirm('Discard this set? It will not be logged to history.')) return;
-  if (STATE.mode === 'lifting') {
-    // Just reset the lift timer; no set has been logged yet
-    STATE.modeStart = Date.now();
-    STATE.paused = false;
-    STATE.pausedAt = null;
-  } else if (STATE.mode === 'resting') {
-    // The last logged set was the one being discarded — pop it and go back to lifting
-    if (STATE.setsThisSession.length > 0) {
-      STATE.setsThisSession.pop();
-    }
-    STATE.mode = 'lifting';
-    STATE.modeStart = Date.now();
-    STATE.paused = false;
-    STATE.pausedAt = null;
-    STATE.lastWarningPlayed = null;
-  }
-  render();
-}
-
-function beginSession() {
-  STATE.sessionStart = Date.now();
-  STATE.modeStart = Date.now();
-  STATE.currentSetNumber = 1;
-  STATE.setsThisSession = [];
-  STATE.sessionNotes = '';
+// Every mode change goes through here. It always clears a pause, so a paused timer
+// can't leak into the next set. Log the set or rest being closed *before* calling it:
+// those durations depend on the mode's start time and pause.
+function transition(nextMode) {
+  STATE.mode = nextMode;
+  STATE.modeStart = nextMode === 'ready' ? null : Date.now();
+  STATE.paused = false;
+  STATE.pausedAt = null;
   STATE.lastWarningPlayed = null;
-  const firstEx = Object.keys(SETTINGS.targets)[0];
-  STATE.currentExercise = firstEx;
-  STATE.currentWeight = SETTINGS.quickWeights[firstEx]?.[0] || null;
-  STATE.currentReps = SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] || null);
-  STATE.mode = 'lifting';
-  startTimer();
-  startElapsed();
-  requestWakeLock();
+  saveLiveSession();
   render();
 }
 
-function finishLifting() {
-  // Log the set that just ended
-  const liftDuration = Math.floor((Date.now() - STATE.modeStart) / 1000);
+function logCurrentSet() {
   STATE.setsThisSession.push({
     setNum: STATE.currentSetNumber,
     exercise: STATE.currentExercise,
     weight: STATE.currentWeight,
     reps: STATE.currentReps,
-    liftDuration,
+    liftDuration: secondsInMode(),
     restAfter: null,
     timestamp: Date.now(),
   });
-  STATE.mode = 'resting';
-  STATE.modeStart = Date.now();
-  STATE.lastWarningPlayed = null;
-  render();
+}
+
+// Record the rest that just ended on the set it followed
+function closeRest() {
+  const lastSet = STATE.setsThisSession[STATE.setsThisSession.length - 1];
+  if (lastSet) lastSet.restAfter = secondsInMode();
+}
+
+function discardSet() {
+  if (STATE.mode === 'ready') return;
+  if (!confirm('Discard this set? It will not be logged to history.')) return;
+  // While lifting, no set has been logged yet, so restarting the lift is enough.
+  // While resting, the last logged set is the one being discarded.
+  if (STATE.mode === 'resting') STATE.setsThisSession.pop();
+  transition('lifting');
+}
+
+function beginSession() {
+  STATE.sessionStart = Date.now();
+  STATE.currentSetNumber = 1;
+  STATE.setsThisSession = [];
+  STATE.sessionNotes = '';
+  const firstEx = Object.keys(SETTINGS.targets)[0];
+  STATE.currentExercise = firstEx;
+  STATE.currentWeight = SETTINGS.quickWeights[firstEx]?.[0] || null;
+  STATE.currentReps = SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] || null);
+  transition('lifting');
+  startTimer();
+  startElapsed();
+  requestWakeLock();
+}
+
+function finishLifting() {
+  logCurrentSet();
+  transition('resting');
 }
 
 function startNextSet() {
-  // Log rest after the previous set
-  const restDuration = Math.floor((Date.now() - STATE.modeStart) / 1000);
-  if (STATE.setsThisSession.length > 0) {
-    STATE.setsThisSession[STATE.setsThisSession.length - 1].restAfter = restDuration;
-  }
+  closeRest();
   STATE.currentSetNumber++;
-  STATE.mode = 'lifting';
-  STATE.modeStart = Date.now();
-  render();
+  transition('lifting');
 }
 
 function startTimer() {
@@ -1827,18 +1897,27 @@ function startTimer() {
 }
 function startElapsed() {
   if (elapsedInterval) clearInterval(elapsedInterval);
-  elapsedInterval = setInterval(() => {
-    if (STATE.sessionStart) {
-      const sec = Math.floor((Date.now() - STATE.sessionStart) / 1000);
-      document.getElementById('elapsed-val').textContent = fmtTimeLong(sec);
-    }
-  }, 1000);
+  elapsedInterval = setInterval(updateElapsed, 1000);
+  updateElapsed();
+}
+// Session length is wall-clock time: unlike lift and rest, it includes pauses
+function updateElapsed() {
+  if (!STATE.sessionStart) return;
+  const sec = Math.floor((Date.now() - STATE.sessionStart) / 1000);
+  document.getElementById('elapsed-val').textContent = fmtTimeLong(sec);
+}
+
+// Which rest cue applies after this many seconds: null, 'target' or 'over'
+function restCue(elapsed) {
+  const target = getRestTarget();
+  if (elapsed >= target + 15) return 'over'; // amber kicks in 15s after target
+  if (elapsed >= target) return 'target';
+  return null;
 }
 
 function updateTimer() {
   if (!STATE.modeStart || STATE.mode === 'ready') return;
-  const now = STATE.paused ? STATE.pausedAt : Date.now();
-  const elapsed = Math.floor((now - STATE.modeStart) / 1000);
+  const elapsed = secondsInMode();
   const timer = document.getElementById('timer');
   const label = document.getElementById('state-label');
   timer.textContent = fmtTime(elapsed);
@@ -1849,9 +1928,8 @@ function updateTimer() {
   }
 
   if (STATE.mode === 'resting') {
-    const target = getRestTarget();
-    const overThreshold = target + 15; // amber kicks in 15s after target
-    if (elapsed >= overThreshold) {
+    const cue = restCue(elapsed);
+    if (cue === 'over') {
       timer.className = 'timer amber target-reached';
       label.className = 'state-label amber';
       label.textContent = 'OVER REST';
@@ -1859,7 +1937,7 @@ function updateTimer() {
         chimeOver();
         STATE.lastWarningPlayed = 'over';
       }
-    } else if (elapsed >= target) {
+    } else if (cue === 'target') {
       timer.className = 'timer green target-reached';
       if (STATE.lastWarningPlayed !== 'target') {
         chimeTarget();
@@ -1873,6 +1951,74 @@ function updateTimer() {
   }
 }
 
+// ============== LIVE SESSION RESTORE ==============
+function restoreLiveSession() {
+  const live = readLiveSession();
+  if (!live) return;
+  if (Date.now() - live.savedAt > STALE_SESSION_MS) showStalePrompt(live);
+  else adoptLiveSession(live);
+}
+
+function adoptLiveSession(live) {
+  LIVE_FIELDS.forEach(k => { if (k in live) STATE[k] = live[k]; });
+  // Count any cue already passed as played, so reloading doesn't replay the chime
+  STATE.lastWarningPlayed = STATE.mode === 'resting' ? restCue(secondsInMode()) : null;
+  document.getElementById('session-name-input').value = STATE.sessionName;
+  render();
+  startTimer();
+  startElapsed();
+  requestWakeLock();
+}
+
+function showStalePrompt(live) {
+  const when = new Date(live.sessionStart).toLocaleString('default', { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  document.getElementById('stale-summary').textContent =
+    `Your session from ${when} was never ended. It has ${plural(live.setsThisSession.length, 'logged set')}.`
+    + (live.mode === 'lifting' ? ' The set that was in progress won\'t be included.' : '');
+  document.querySelector('.app').inert = true;
+  openModal('stale-modal');
+  document.getElementById('stale-save-btn').focus();
+}
+function closeStalePrompt() {
+  document.querySelector('.app').inert = false;
+  closeModal('stale-modal');
+}
+function saveStaleSession() {
+  const live = readLiveSession();
+  if (live) {
+    // End it at the last activity. The final rest stays blank: nobody timed its end.
+    addToHistory({
+      startTime: live.sessionStart,
+      duration: Math.floor((live.savedAt - live.sessionStart) / 1000),
+      name: (live.sessionName || '').trim() || 'Untitled',
+      notes: live.sessionNotes || '',
+      sets: live.setsThisSession,
+    });
+  }
+  localStorage.removeItem(LIVE_KEY);
+  closeStalePrompt();
+}
+function discardStaleSession() {
+  if (!confirm('Discard this session? Its sets will not be saved to history.')) return;
+  localStorage.removeItem(LIVE_KEY);
+  closeStalePrompt();
+}
+
+// Keep a second open tab in step. Otherwise it would write its own outdated copy of
+// the session or the history over this one.
+window.addEventListener('storage', (e) => {
+  if (e.key === 'rt-history') history = loadHistory();
+  if (e.key !== LIVE_KEY) return;
+  closeStalePrompt();
+  const live = readLiveSession();
+  if (live) {
+    adoptLiveSession(live);
+  } else if (STATE.mode !== 'ready') {
+    closeModal('end-modal');
+    resetSession();
+  }
+});
+
 // ============== CONFIG SELECTORS ==============
 function selectExercise(name) {
   STATE.currentExercise = name;
@@ -1885,14 +2031,16 @@ function selectExercise(name) {
     STATE.currentWeight = SETTINGS.quickWeights[name]?.[0] || null;
   }
   if (window.matchMedia('(max-width: 599px)').matches) STATE.configTab = 'weight';
+  saveLiveSession();
   render();
 }
 function selectWeight(w) {
   STATE.currentWeight = w;
   if (window.matchMedia('(max-width: 599px)').matches) STATE.configTab = 'reps';
+  saveLiveSession();
   render();
 }
-function selectReps(r) { STATE.currentReps = r; render(); }
+function selectReps(r) { STATE.currentReps = r; saveLiveSession(); render(); }
 
 let customValueType = null;
 function openCustomValue(type) {
@@ -1931,6 +2079,7 @@ function setCustomValue() {
     }
   }
   closeModal('custom-value-modal');
+  saveLiveSession();
   render();
 }
 
@@ -1944,6 +2093,7 @@ function setCustomExercise() {
   }
   STATE.currentExercise = name;
   closeModal('custom-exercise-modal');
+  saveLiveSession();
   render();
 }
 
@@ -2047,6 +2197,7 @@ function openNotes() {
 }
 function saveNotes() {
   STATE.sessionNotes = document.getElementById('notes-textarea').value;
+  saveLiveSession();
   closeModal('notes-modal');
 }
 
@@ -2296,42 +2447,33 @@ function confirmEndSession() {
   setTimeout(() => document.getElementById('end-name').focus(), 50);
 }
 function endSession() {
+  if (STATE.mode === 'ready') return;
   STATE.sessionName = document.getElementById('end-name').value.trim() || 'Untitled';
   STATE.sessionNotes = document.getElementById('end-notes').value;
   // If currently lifting, log that set first
-  if (STATE.mode === 'lifting') {
-    const liftDuration = Math.floor((Date.now() - STATE.modeStart) / 1000);
-    STATE.setsThisSession.push({
-      setNum: STATE.currentSetNumber,
-      exercise: STATE.currentExercise,
-      weight: STATE.currentWeight,
-      reps: STATE.currentReps,
-      liftDuration,
-      restAfter: null,
-      timestamp: Date.now(),
-    });
-  } else if (STATE.mode === 'resting' && STATE.setsThisSession.length > 0) {
-    const restDuration = Math.floor((Date.now() - STATE.modeStart) / 1000);
-    STATE.setsThisSession[STATE.setsThisSession.length - 1].restAfter = restDuration;
-  }
-  const session = {
+  if (STATE.mode === 'lifting') logCurrentSet();
+  else closeRest();
+  addToHistory({
     startTime: STATE.sessionStart,
     duration: Math.floor((Date.now() - STATE.sessionStart) / 1000),
     name: STATE.sessionName,
     notes: STATE.sessionNotes,
     sets: STATE.setsThisSession,
-  };
-  history.push(session);
-  saveHistory();
-  resetSession();
+  });
   closeModal('end-modal');
-  render();
+  resetSession();
+}
+
+// startTime identifies a session, so saving the same one twice replaces it
+function addToHistory(session) {
+  const existing = history.findIndex(s => s.startTime === session.startTime);
+  if (existing >= 0) history[existing] = session;
+  else history.push(session);
+  saveHistory();
 }
 
 function resetSession() {
-  STATE.mode = 'ready';
   STATE.sessionStart = null;
-  STATE.modeStart = null;
   STATE.currentSetNumber = 0;
   STATE.currentExercise = null;
   STATE.currentWeight = null;
@@ -2339,12 +2481,14 @@ function resetSession() {
   STATE.setsThisSession = [];
   STATE.sessionNotes = '';
   STATE.sessionName = '';
-  STATE.lastWarningPlayed = null;
+  STATE.sessionCore = '';
   STATE.configTab = 'exercise';
   document.getElementById('session-name-input').value = '';
   if (timerInterval) clearInterval(timerInterval);
   if (elapsedInterval) clearInterval(elapsedInterval);
   releaseWakeLock();
+  localStorage.removeItem(LIVE_KEY);
+  transition('ready');
 }
 
 function getLastRestForExercise(name) {
@@ -2357,6 +2501,7 @@ const sessionNameInput = document.getElementById('session-name-input');
 const autoEl = document.getElementById('autocomplete');
 sessionNameInput.addEventListener('input', () => {
   STATE.sessionName = sessionNameInput.value;
+  saveLiveSession();
   const q = sessionNameInput.value.toLowerCase().trim();
   if (!q) { autoEl.style.display = 'none'; return; }
   const names = [...new Set(history.map(s => s.name).filter(Boolean))];
@@ -2369,6 +2514,7 @@ sessionNameInput.addEventListener('blur', () => setTimeout(() => autoEl.style.di
 function pickSessionName(n) {
   sessionNameInput.value = n;
   STATE.sessionName = n;
+  saveLiveSession();
   autoEl.style.display = 'none';
 }
 
@@ -2436,7 +2582,8 @@ document.addEventListener('keydown', (e) => {
   const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
   if (e.key === 'Escape') {
-    document.querySelectorAll('.modal-backdrop.show').forEach(m => m.classList.remove('show'));
+    // The unfinished-session prompt stays until it's answered
+    document.querySelectorAll('.modal-backdrop.show:not(#stale-modal)').forEach(m => m.classList.remove('show'));
     if (isInput) document.activeElement.blur();
     return;
   }
@@ -2459,6 +2606,8 @@ document.addEventListener('keydown', (e) => {
   }
 
   if (isInput) return;
+  // Don't run the timer from behind an open modal
+  if (document.querySelector('.modal-backdrop.show')) return;
 
   if (e.code === 'Space') {
     e.preventDefault();
@@ -2490,8 +2639,9 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// Initial render
+// Initial render, then pick up a session that was in progress
 render();
+restoreLiveSession();
 
 // Clicking anywhere in the stage (outside the primary button and session rail) triggers primaryAction
 document.querySelector('.stage').addEventListener('click', (e) => {
