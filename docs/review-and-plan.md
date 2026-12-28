@@ -394,8 +394,7 @@ Branch: `docs-and-cleanup`
 3. H3: add a root `AGENTS.md` (and a `CLAUDE.md` containing `@AGENTS.md`, if that's the pattern
    the other branch set up) pointing at `REST-TIMER.md` and repeating the ground rules above.
 4. H5: delete `ideas.md` or move its purpose into `REST-TIMER.md`'s "reasonable to add" list.
-5. H6: trim the worklog. The old text stays in git history unless that is rewritten, which is
-   the owner's call.
+5. H6: trim the worklog's deploy details.
 6. Use this file to record status: mark each phase done, or delete it once everything has
    shipped.
 
