@@ -577,6 +577,7 @@
     align-items: center;
   }
   .add-row input {
+    min-width: 0;  /* let the name field shrink so Add stays on screen on phones */
     background: var(--bg-elev);
     border: 1px solid var(--border-strong);
     color: var(--text);
@@ -1157,7 +1158,7 @@
       <div id="targets-list" class="settings-list"></div>
       <div class="add-row">
         <input id="new-exercise" placeholder="Exercise name" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();addExercise();}" />
-        <input id="new-target" placeholder="3:00" style="width:80px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addExercise();}" />
+        <input id="new-target" placeholder="1:00" style="width:80px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addExercise();}" />
         <button class="add-btn" onclick="addExercise()">Add</button>
       </div>
     </div>
@@ -1237,7 +1238,7 @@
       <textarea id="end-notes" class="modal-textarea" placeholder="How did it feel?"></textarea>
     </div>
     <div class="modal-actions">
-      <button class="modal-btn secondary" onclick="closeModal('end-modal')">Cancel</button>
+      <button class="modal-btn secondary" onclick="dismissModal('end-modal')">Cancel</button>
       <button class="modal-btn danger" onclick="endSession()">End session</button>
     </div>
   </div>
@@ -1319,11 +1320,14 @@
 <script>
 // Shown at the bottom of Settings. Raise it in every PR that changes the app, so it's
 // easy to tell which version a phone is running.
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
 const DEFAULT_QUICK_WEIGHTS = { lb: [25, 30, 35, 40, 45, 50], kg: [25, 30, 35, 40, 45, 50] };
+
+// Rest target for an exercise that doesn't have its own yet
+const DEFAULT_REST_SECONDS = 60;
 
 const DEFAULT_SETTINGS = {
   globalRest: null,
@@ -1381,6 +1385,7 @@ const STATE = {
   configTab: 'exercise', // active tab in phone layout: 'exercise' | 'weight' | 'reps'
 };
 
+const unreadableData = []; // filled by readStored, reported once after the first render
 const SETTINGS = loadSettings();
 let history = loadHistory();
 let wakeLock = null;
@@ -1388,15 +1393,33 @@ let timerInterval = null;
 let elapsedInterval = null;
 
 // ============== STORAGE ==============
+// Reads a saved value. If it's damaged, sets it aside under another key (so the next
+// save can't overwrite it) and returns null, so the app still opens.
+function readStored(key, label, isValid) {
+  const raw = localStorage.getItem(key);
+  if (raw === null) return null;
+  try {
+    const value = JSON.parse(raw);
+    if (isValid(value)) return value;
+  } catch (e) { /* not JSON: handled below */ }
+  localStorage.removeItem(key);
+  localStorage.setItem(`${key}-corrupt-${Date.now()}`, raw);
+  unreadableData.push(label);
+  return null;
+}
+function reportUnreadableData() {
+  if (unreadableData.length === 0) return;
+  alert(`Your saved ${unreadableData.join(' and ')} couldn't be read, so the app is starting without it. The damaged copy is still in this browser's storage.`);
+  unreadableData.length = 0;
+}
+
 function loadSettings() {
-  const stored = localStorage.getItem('rt-settings');
-  if (stored) return { ...DEFAULT_SETTINGS, ...JSON.parse(stored) };
-  return { ...DEFAULT_SETTINGS };
+  const stored = readStored('rt-settings', 'settings', v => v !== null && typeof v === 'object' && !Array.isArray(v));
+  return { ...structuredClone(DEFAULT_SETTINGS), ...stored };
 }
 function saveSettings() { localStorage.setItem('rt-settings', JSON.stringify(SETTINGS)); }
 function loadHistory() {
-  const stored = localStorage.getItem('rt-history');
-  return stored ? JSON.parse(stored) : [];
+  return readStored('rt-history', 'workout history', Array.isArray) ?? [];
 }
 function saveHistory() { localStorage.setItem('rt-history', JSON.stringify(history)); }
 
@@ -1434,7 +1457,7 @@ function readLiveSession() {
 }
 
 function getRestTarget() {
-  return SETTINGS.globalRest ?? SETTINGS.targets[STATE.currentExercise] ?? 180;
+  return SETTINGS.globalRest ?? SETTINGS.targets[STATE.currentExercise] ?? DEFAULT_REST_SECONDS;
 }
 
 // ============== TIME UTILS ==============
@@ -1814,7 +1837,7 @@ function saveEditedSet() {
     ? document.getElementById('edit-exercise-custom').value.trim()
     : exSel.value;
   if (ex && !SETTINGS.targets[ex]) {
-    SETTINGS.targets[ex] = 180;
+    SETTINGS.targets[ex] = DEFAULT_REST_SECONDS;
     SETTINGS.quickWeights[ex] = defaultQuickWeights();
     saveSettings();
   }
@@ -1873,11 +1896,10 @@ function beginSession() {
   STATE.sessionStart = Date.now();
   STATE.currentSetNumber = 1;
   STATE.setsThisSession = [];
-  STATE.sessionNotes = '';
   const firstEx = Object.keys(SETTINGS.targets)[0];
   STATE.currentExercise = firstEx;
-  STATE.currentWeight = SETTINGS.quickWeights[firstEx]?.[0] || null;
-  STATE.currentReps = SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] || null);
+  STATE.currentWeight = SETTINGS.quickWeights[firstEx]?.[0] ?? null;
+  STATE.currentReps = SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] ?? null);
   transition('lifting');
   startTimer();
   startElapsed();
@@ -2033,7 +2055,7 @@ function selectExercise(name) {
     STATE.currentWeight = lastSet.weight;
     STATE.currentReps = lastSet.reps;
   } else {
-    STATE.currentWeight = SETTINGS.quickWeights[name]?.[0] || null;
+    STATE.currentWeight = SETTINGS.quickWeights[name]?.[0] ?? null;
   }
   if (window.matchMedia('(max-width: 599px)').matches) STATE.configTab = 'weight';
   saveLiveSession();
@@ -2092,7 +2114,7 @@ function setCustomExercise() {
   const name = document.getElementById('custom-exercise-input').value.trim();
   if (!name) return;
   if (!SETTINGS.targets[name]) {
-    SETTINGS.targets[name] = 180;
+    SETTINGS.targets[name] = DEFAULT_REST_SECONDS;
     SETTINGS.quickWeights[name] = defaultQuickWeights();
     saveSettings();
   }
@@ -2104,13 +2126,23 @@ function setCustomExercise() {
 
 // ============== MODALS ==============
 function openModal(id) { document.getElementById(id).classList.add('show'); }
-function closeModal(id) { document.getElementById(id).classList.remove('show'); }
-function closeOnBackdrop(e, id) { if (e.target.id === id) closeModal(id); }
+function closeModal(id) {
+  const modal = document.getElementById(id);
+  modal.classList.remove('show');
+  // A focused button would still respond to Enter while hidden
+  if (modal.contains(document.activeElement)) document.activeElement.blur();
+}
+function closeOnBackdrop(e, id) { if (e.target.id === id) dismissModal(id); }
+// Close without submitting (Esc, Cancel or a click outside), keeping any typed notes
+function dismissModal(id) {
+  MODAL_KEEP_DRAFT[id]?.();
+  closeModal(id);
+}
 
 function openSettings() {
   renderTargetsList();
   const active = SETTINGS.globalRest !== null;
-  document.getElementById('global-rest-input').value = fmtTime(SETTINGS.globalRest ?? 60);
+  document.getElementById('global-rest-input').value = fmtTime(SETTINGS.globalRest ?? DEFAULT_REST_SECONDS);
   document.getElementById('global-rest-toggle').classList.toggle('on', active);
   document.getElementById('sound-toggle').classList.toggle('on', SETTINGS.sound);
   document.getElementById('wake-toggle').classList.toggle('on', SETTINGS.wake);
@@ -2141,7 +2173,7 @@ function toggleGlobalRest() {
     SETTINGS.globalRest = null;
   } else {
     const val = parseTimeStr(document.getElementById('global-rest-input').value);
-    SETTINGS.globalRest = (!isNaN(val) && val > 0) ? val : 60;
+    SETTINGS.globalRest = (!isNaN(val) && val > 0) ? val : DEFAULT_REST_SECONDS;
     document.getElementById('global-rest-input').value = fmtTime(SETTINGS.globalRest);
   }
   const active = SETTINGS.globalRest !== null;
@@ -2163,10 +2195,12 @@ function deleteExercise(name) {
 }
 function addExercise() {
   const name = document.getElementById('new-exercise').value.trim();
-  const target = document.getElementById('new-target').value.trim() || '3:00';
+  const target = parseTimeStr(document.getElementById('new-target').value.trim());
   if (!name) return;
-  SETTINGS.targets[name] = parseTimeStr(target) || 180;
-  SETTINGS.quickWeights[name] = defaultQuickWeights();
+  // Adding a name that's already there only changes its target, and only if one was typed
+  if (target > 0) SETTINGS.targets[name] = target;
+  else SETTINGS.targets[name] ??= DEFAULT_REST_SECONDS;
+  SETTINGS.quickWeights[name] ??= defaultQuickWeights();
   saveSettings();
   document.getElementById('new-exercise').value = '';
   document.getElementById('new-target').value = '';
@@ -2189,7 +2223,7 @@ function setUnit(u) {
 }
 function resetSettings() {
   if (!confirm('Reset all settings to defaults? Your workout history will not be affected.')) return;
-  Object.assign(SETTINGS, JSON.parse(JSON.stringify(DEFAULT_SETTINGS)));
+  Object.assign(SETTINGS, structuredClone(DEFAULT_SETTINGS));
   saveSettings();
   openSettings();
   render();
@@ -2200,9 +2234,12 @@ function openNotes() {
   openModal('notes-modal');
   setTimeout(() => document.getElementById('notes-textarea').focus(), 50);
 }
-function saveNotes() {
+function keepNotesDraft() {
   STATE.sessionNotes = document.getElementById('notes-textarea').value;
   saveLiveSession();
+}
+function saveNotes() {
+  keepNotesDraft();
   closeModal('notes-modal');
 }
 
@@ -2396,6 +2433,15 @@ function navMonth(delta) {
   renderHistory();
 }
 
+// Counts midnights passed, not 24-hour periods. Rounding covers the 23- and 25-hour
+// days when the clocks change.
+function calendarDaysAgo(date) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round((today - day) / (1000 * 60 * 60 * 24));
+}
+
 function renderSessionList() {
   const f = historyView.dayFilter;
   let items = [];
@@ -2417,9 +2463,8 @@ function renderSessionList() {
   sorted = f ? sorted.filter(s => sameDay(s.startTime, f.day, f.month, f.year)) : sorted.slice(0, 20);
   items = items.concat(sorted.map(s => {
     const d = new Date(s.startTime);
-    const today = new Date();
     let dateStr;
-    const diffDays = Math.floor((today - d) / (1000 * 60 * 60 * 24));
+    const diffDays = calendarDaysAgo(d);
     if (diffDays === 0) dateStr = 'Today';
     else if (diffDays === 1) dateStr = 'Yesterday';
     else if (diffDays < 7) dateStr = d.toLocaleDateString('default', { weekday: 'long' });
@@ -2450,6 +2495,12 @@ function confirmEndSession() {
   document.getElementById('end-notes').value = STATE.sessionNotes || '';
   openModal('end-modal');
   setTimeout(() => document.getElementById('end-name').focus(), 50);
+}
+function keepEndDraft() {
+  STATE.sessionName = document.getElementById('end-name').value.trim();
+  STATE.sessionNotes = document.getElementById('end-notes').value;
+  document.getElementById('session-name-input').value = STATE.sessionName;
+  saveLiveSession();
 }
 function endSession() {
   if (STATE.mode === 'ready') return;
@@ -2524,24 +2575,25 @@ function pickSessionName(n) {
 }
 
 // ============== DATA EXPORT/IMPORT ==============
+function csvCell(value) { return `"${String(value ?? '').replace(/"/g, '""')}"`; }
 function exportCSV() {
   const rows = [['session_start','session_name','session_notes','set_num','exercise','weight','reps','lift_duration_s','rest_after_s']];
   history.forEach(s => {
     s.sets.forEach(set => {
       rows.push([
         new Date(s.startTime).toISOString(),
-        s.name || '',
-        (s.notes || '').replace(/"/g,'""'),
+        s.name,
+        s.notes,
         set.setNum,
-        set.exercise || '',
-        set.weight || '',
-        set.reps || '',
-        set.liftDuration || '',
-        set.restAfter || '',
+        set.exercise,
+        set.weight,
+        set.reps,
+        set.liftDuration,
+        set.restAfter,
       ]);
     });
   });
-  const csv = rows.map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+  const csv = rows.map(r => r.map(csvCell).join(',')).join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -2586,9 +2638,12 @@ document.addEventListener('keydown', (e) => {
   const tag = document.activeElement.tagName;
   const isInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
+  const shownModal = document.querySelector('.modal-backdrop.show');
+  const focusInModal = !!shownModal && shownModal.contains(document.activeElement);
+
   if (e.key === 'Escape') {
     // The unfinished-session prompt stays until it's answered
-    document.querySelectorAll('.modal-backdrop.show:not(#stale-modal)').forEach(m => m.classList.remove('show'));
+    document.querySelectorAll('.modal-backdrop.show:not(#stale-modal)').forEach(m => dismissModal(m.id));
     if (isInput) document.activeElement.blur();
     return;
   }
@@ -2596,23 +2651,28 @@ document.addEventListener('keydown', (e) => {
   // Enter inside a modal input submits the modal's primary action.
   // Skip textareas so multi-line notes still work — Cmd/Ctrl+Enter submits those.
   if (e.key === 'Enter') {
-    const openModal = document.querySelector('.modal-backdrop.show');
-    if (!openModal) return;
+    if (!shownModal) return;
+    if (focusInModal && tag === 'BUTTON') return; // press that button (e.g. Cancel), don't submit
     const isTextarea = tag === 'TEXTAREA';
     const isCmdEnter = e.metaKey || e.ctrlKey;
     if (isTextarea && !isCmdEnter) return; // allow newline in textareas
 
-    const submitFn = MODAL_SUBMIT[openModal.id];
+    const submitFn = MODAL_SUBMIT[shownModal.id];
     if (submitFn) {
       e.preventDefault();
       submitFn();
+    } else if (!focusInModal) {
+      e.preventDefault(); // don't press a button behind the modal
     }
     return;
   }
 
   if (isInput) return;
-  // Don't run the timer from behind an open modal
-  if (document.querySelector('.modal-backdrop.show')) return;
+  // Don't run the timer, or press a focused button, from behind an open modal
+  if (shownModal) {
+    if (e.code === 'Space' && !focusInModal) e.preventDefault();
+    return;
+  }
 
   if (e.code === 'Space') {
     e.preventDefault();
@@ -2637,6 +2697,12 @@ const MODAL_SUBMIT = {
   'end-modal': endSession,
 };
 
+// What to save when a modal is closed without submitting it
+const MODAL_KEEP_DRAFT = {
+  'notes-modal': keepNotesDraft,
+  'end-modal': keepEndDraft,
+};
+
 // Wake lock on visibility change
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && STATE.mode !== 'ready' && SETTINGS.wake) {
@@ -2649,6 +2715,7 @@ document.getElementById('app-version').textContent = `Version ${APP_VERSION}`;
 // Initial render, then pick up a session that was in progress
 render();
 restoreLiveSession();
+reportUnreadableData();
 
 // Clicking anywhere in the stage (outside the primary button and session rail) triggers primaryAction
 document.querySelector('.stage').addEventListener('click', (e) => {

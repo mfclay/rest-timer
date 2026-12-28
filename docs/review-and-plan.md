@@ -66,6 +66,8 @@ number looks off.
 | B13 | Low | **Notes typed before Begin session are erased.** The Notes button works in Ready, but `beginSession` clears `sessionNotes`. *(new)* | 1780 |
 | B14 | Low | **Enter on a focused Cancel button submits the dialog.** The Enter handler doesn't check for a focused button, so tabbing to Cancel in End session and pressing Enter ends the session. *(new)* | 2446–2459 |
 | B15 | Low | **Re-adding an existing exercise in Settings erases its quick weights.** `addExercise` overwrites `quickWeights[name]` without checking. *(new)* | 2009–2015 |
+| B16 | Low | **The Add button in Settings is cut off on phones.** The name field won't shrink, so the row runs past the edge of the dialog. *(new)* | `.add-row` |
+| B17 | Medium | **A closed dialog's button can still fire.** The button clicked last keeps focus while hidden. Click End session, start another session, press Enter, and the new session ends. *(new)* | `closeModal` |
 
 ### Structure (no user-visible bug yet, but the cause of B1/B2/B10)
 
@@ -245,7 +247,7 @@ Branch: `fix-pause-and-live-session`
    - Rest past the target, reload, tap once: later chimes are still audible. Check this on the
      phone.
 
-### Phase 2: small bug fixes (B5–B9, B11–B15)
+### Phase 2: small bug fixes (B5–B9, B11–B17)
 
 Branch: `fix-small-bugs`
 
@@ -269,6 +271,8 @@ Branch: `fix-small-bugs`
    - B13: don't clear notes in `beginSession`; `resetSession` already does.
    - B14: let Enter activate a focused button.
    - B15: keep existing quick weights when an exercise is added again.
+   - B16: let the name field shrink.
+   - B17: drop focus when a dialog closes.
 9. **Manual checks:**
    - With History open, Space does nothing.
    - A session from last night at 11pm shows "Yesterday" this morning.
@@ -406,9 +410,9 @@ Branch: `docs-and-cleanup`
 
 | Phase | State |
 |---|---|
-| 0 Prep | Favicon committed. Still open: the `agents-md` worktree, the history backup |
-| 1 Transitions, pause, live session (and B3) | Built on `fix-pause-and-live-session`; passes in desktop Chrome, not yet tried on a phone |
-| 2 Small bugs | Not started |
+| 0 Prep | Favicon shipped. Still open: the `agents-md` worktree, the history backup |
+| 1 Transitions, pause, live session (and B3) | Shipped in version 1.1 |
+| 2 Small bugs | Built on `fix-small-bugs` as version 1.2 |
 | 3 Delegated handlers | Not started |
 | 4 Schema, backup, import | Not started |
 | 5 Core workout tracking | Not started |
