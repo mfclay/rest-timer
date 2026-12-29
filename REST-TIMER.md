@@ -1,6 +1,6 @@
 # Rest Timer — Project Notes
 
-A single-file workout rest timer for strength training. Everything lives in `index.html`: HTML, CSS, JS, and persistent state in `localStorage`. No build step, no server, no dependencies beyond Google Fonts (Inter + JetBrains Mono).
+A workout rest timer for strength training that ships as a single file, `index.html`, with its data in `localStorage`. No server, no framework, and no runtime dependencies beyond Google Fonts (Inter + JetBrains Mono). `index.html` is built from the files in `src/`; see [Code organization](#code-organization).
 
 Open the file directly in a browser to use it, or visit the hosted version at https://mfclay.github.io/rest-timer/
 
@@ -119,50 +119,44 @@ The in-progress session appears in both screens (as `IN PROGRESS`) and drills in
 
 ---
 
-## Code organization (within the single file)
+## Code organization
+
+The browser runs one file, `index.html`, which is **generated** from `src/`. Both are committed.
 
 ```
-<style>
-  :root { ...CSS variables... }
-  .app, .header, .main, .stage, .panel-area      ← layout
-  .session-rail, .session-rail-item              ← left overlay (recent sets)
-  .timer, .state-label, .primary-btn, .timer-meta ← main stage content
-  .config-zones, .zone, .zone-grid, .chunk       ← bottom panel buttons
-  .modal-*, .settings-*, .history-*              ← modals
-  @media queries                                  ← responsive
-</style>
-
-<body>
-  .app
-    .header
-    .main
-      .stage
-        #session-rail        ← absolutely positioned overlay
-        #state-label
-        #timer
-        #timer-meta
-        #primary-btn
-      .panel-area
-        #bottom-panel        ← config zones (always visible)
-        #footer              ← pause/discard, hidden in `ready`
-  .modal-backdrop × N        ← settings, history, notes, edit-set, custom-value, custom-exercise
-</body>
-
-<script>
-  STATE, SETTINGS, history       ← in-memory app state
-  loadSettings, saveSettings, loadHistory, saveHistory
-  fmtTime, parseTimeStr           ← time formatting
-  beep, chimeTarget, chimeOver    ← Web Audio API blips
-  requestWakeLock, releaseWakeLock ← Screen Wake Lock API
-  render() = renderState + renderConfig + renderHeader + renderSessionRail
-  primaryAction, beginSession, finishLifting, startNextSet  ← state transitions
-  togglePause, discardSet, editSetByIndex, saveEditedSet
-  startTimer, startElapsed, updateTimer  ← interval-driven timer ticks
-  selectExercise, selectWeight, selectReps, openCustomValue
-  openSettings, openHistory, openNotes ... ← modals
-  keyboard listeners (space, P, ESC)
-</script>
+src/page.html          the markup, with {{placeholders}} for the styles and script
+src/styles.css
+src/js/                plain scripts that share one scope, joined in this order:
+  defaults.js          version, default settings
+  state.js             STATE, SETTINGS and other in-memory state
+  storage.js           localStorage: settings, history, the session in progress
+  time.js              clock that stops while paused, time formatting
+  device.js            chimes (Web Audio) and screen wake lock
+  render.js            render() = state + config + header + session rail
+  session.js           transition() and the actions that use it, set editing, timers
+  live-session.js      restoring a session after a reload, keeping two tabs in step
+  config.js            choosing exercise, weight and reps
+  modals.js            opening and closing dialogs, Settings, Notes
+  history.js           calendar, session list, session detail
+  end-session.js       End session dialog, session-name suggestions
+  export-import.js     CSV and JSON
+  keyboard.js          shortcuts, Enter and Esc in dialogs
+  start.js             runs last: first render, then restores a session
+scripts/build.mjs      the build, and the list that sets the order above
+tests/                 browser tests (Playwright)
 ```
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Writes `index.html` from `src/` |
+| `npm run check` | Fails if `index.html` doesn't match `src/`, and says why |
+| `npm test` | Runs the check, then the browser tests |
+
+**The source hash.** The build puts a hash of `src/` and the version in a comment at the top of
+`index.html`, and its first 7 characters next to the version in Settings. `npm run check` rebuilds
+the page and compares every byte. If they differ, the hash says why: a different hash means the
+source changed without a rebuild, and the same hash means `index.html` was edited directly. GitHub
+runs the check and the tests on every pull request.
 
 ---
 
@@ -187,7 +181,7 @@ Frequencies are hardcoded in `chimeTarget()` and `chimeOver()`.
 
 ## Known design choices worth not breaking
 
-- **Single file**. Don't split into modules unless you have a reason. The whole thing is ~2100 lines and stays in one mental model that way.
+- **One file ships, many files are edited.** `index.html` still opens with a double-click and is hosted as is. The build only joins files: no bundler, no transpiling.
 - **No framework**. Vanilla JS, direct DOM manipulation through `render()` calls. State changes call `render()`, which re-renders the four chunks (state, config, header, rail).
 - **The bottom panel never swaps content based on mode** — this was an explicit fix from an earlier iteration. The session rail overlay replaced the old "recent sets" panel during lifting, so config can stay put.
 - **Rail cards in minimal mode reveal full content on hover** (pointer devices), then click opens edit. On touch devices the expand is skipped — tap goes straight to edit. Don't conflate these into one interaction.

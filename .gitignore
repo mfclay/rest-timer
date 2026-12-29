@@ -3,3 +3,8 @@
 # Lakebed build output and deploy state.
 # .lakebed/*/deploy.json holds a live claimToken — never commit this directory.
 .lakebed/
+
+# Test tools and their output
+node_modules/
+test-results/
+playwright-report/

@@ -1,0 +1,24 @@
+# Runs on every pull request. Make "check" a required status check on main so nothing
+# merges unless index.html matches src/ and the tests pass.
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: index.html matches src/
+        run: npm run check
+      - name: Browser tests
+        run: npx playwright test

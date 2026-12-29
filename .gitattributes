@@ -1,0 +1,3 @@
+# index.html is built from src/. Collapse it in pull requests, and never try to merge it
+# line by line: resolve conflicts in src/, then run: npm run build
+/index.html linguist-generated=true -merge
