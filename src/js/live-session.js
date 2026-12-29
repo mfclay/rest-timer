@@ -34,13 +34,13 @@ function saveStaleSession() {
   const live = readLiveSession();
   if (live) {
     // End it at the last activity. The final rest stays blank: nobody timed its end.
-    addToHistory({
+    addToHistory(setCoreNote({
       startTime: live.sessionStart,
       duration: Math.floor((live.savedAt - live.sessionStart) / 1000),
       name: (live.sessionName || '').trim() || 'Untitled',
       notes: live.sessionNotes || '',
       sets: live.setsThisSession,
-    });
+    }, live.sessionCore));
   }
   localStorage.removeItem(LIVE_KEY);
   closeStalePrompt();

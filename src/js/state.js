@@ -13,7 +13,7 @@ const STATE = {
   setsThisSession: [],
   sessionNotes: '',
   sessionName: '',
-  sessionCore: '', // core workout note; saved with the live session, no UI for it yet
+  sessionCore: '', // what core work was done, if any
   lastWarningPlayed: null, // 'target' | 'over' | null
   paused: false,
   pausedAt: null, // timestamp when pause started

@@ -105,11 +105,13 @@ function resetSettings() {
 
 function openNotes() {
   document.getElementById('notes-textarea').value = STATE.sessionNotes;
+  showCoreField('notes-core-field', 'notes-core', 'notes-textarea', STATE.sessionCore);
   openModal('notes-modal');
   setTimeout(() => document.getElementById('notes-textarea').focus(), 50);
 }
 function keepNotesDraft() {
   STATE.sessionNotes = document.getElementById('notes-textarea').value;
+  STATE.sessionCore = document.getElementById('notes-core').value;
   saveLiveSession();
 }
 function saveNotes() {

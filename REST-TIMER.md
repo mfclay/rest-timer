@@ -93,10 +93,11 @@ Panel height is `min(420px, 55vh)` so on shorter viewports the timer doesn't get
 
 ## Persistent state (localStorage)
 
-Two keys:
+Three keys:
 
 - `rt-settings` — per-exercise rest targets (in seconds), quick-pick weights per exercise, quick-pick reps, sound on/off, wake-lock on/off, lb/kg unit
-- `rt-history` — array of completed sessions; each session contains its sets array, start/end timestamps, and notes
+- `rt-history` — array of completed sessions; each session contains its sets array, start time and duration, name, notes, and `core: { note }` if core was done
+- `rt-live` — the session in progress, saved on every change so a reload can resume it; removed when the session ends
 
 ```js
 // rt-settings shape
@@ -113,9 +114,21 @@ Two keys:
 History viewing happens in the History modal, which has two screens:
 
 1. **List** — calendar on the left (worked days are tinted; click one to open that day), recent sessions on the right (click a card to open it). Clicking a day with several sessions filters the list to that day instead of jumping straight in; clicking a day with exactly one opens it directly. On phones (≤599px) the two stack vertically — side by side clips the cards.
-2. **Detail** — one session's sets, grouped by exercise in the order each was first performed, with per-exercise set count and volume, each set's `weight × reps` and the rest that followed it, then session notes and totals. Read-only. "← Back" returns to the list.
+2. **Detail** — one session's sets, grouped by exercise in the order each was first performed, with per-exercise set count and volume, each set's `weight × reps` and the rest that followed it, then the core line, session notes and totals. Core and notes can be edited on finished sessions; sets can't. "← Back" returns to the list.
 
 The in-progress session appears in both screens (as `IN PROGRESS`) and drills in the same way, so you can review what you've done mid-workout.
+
+---
+
+## Core workout
+
+Core is usually done between sets of something else, so nothing about it is on the main screen.
+It's one line of free text in the End session and Notes dialogs, which share the same draft.
+Filled in means core was done; reps stay inside the text and aren't parsed. Chips offer the latest
+4 different entries.
+
+In History it shows as a tag on the session card, a line in the detail view, a dot on the calendar
+day, and "with core" in the month's totals. CSV has a `session_core` column.
 
 ---
 
@@ -137,6 +150,7 @@ src/js/                plain scripts that share one scope, joined in this order:
   live-session.js      restoring a session after a reload, keeping two tabs in step
   config.js            choosing exercise, weight and reps
   modals.js            opening and closing dialogs, Settings, Notes
+  core.js              the Core line: reading, saving, recent-entry chips
   history.js           calendar, session list, session detail
   end-session.js       End session dialog, session-name suggestions
   export-import.js     CSV and JSON
@@ -197,6 +211,5 @@ Frequencies are hardcoded in `chimeTarget()` and `chimeOver()`.
 
 - Charts/trends for an exercise across sessions (history tab is currently a list view)
 - Per-set notes (the app has session-level notes only)
-- Export to CSV
 - Programmable workout templates ("today is push day → these exercises in this order")
 - PWA manifest + service worker for offline install

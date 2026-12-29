@@ -416,5 +416,5 @@ Branch: `docs-and-cleanup`
 | Source files, build and tests (added 2026-12-28) | Shipped in version 1.3.0 |
 | 3 Delegated handlers | Not started |
 | 4 Schema, backup, import | Not started |
-| 5 Core workout tracking | Not started |
+| 5 Core workout tracking | Built on `core-workout-tracking` as version 1.4.0, ahead of Phases 3 and 4. Still to do: item 7, filling in past sessions, which needs the owner's search words |
 | 6 Housekeeping | Not started |

@@ -1,13 +1,16 @@
 // ============== DATA EXPORT/IMPORT ==============
 function csvCell(value) { return `"${String(value ?? '').replace(/"/g, '""')}"`; }
 function exportCSV() {
-  const rows = [['session_start','session_name','session_notes','set_num','exercise','weight','reps','lift_duration_s','rest_after_s']];
+  const rows = [['session_start','session_name','session_notes','session_core','set_num','exercise','weight','reps','lift_duration_s','rest_after_s']];
   history.forEach(s => {
-    s.sets.forEach(set => {
+    // A session with no sets still gets a row, so its notes and core aren't left out
+    const sets = s.sets.length > 0 ? s.sets : [{}];
+    sets.forEach(set => {
       rows.push([
         new Date(s.startTime).toISOString(),
         s.name,
         s.notes,
+        coreNote(s),
         set.setNum,
         set.exercise,
         set.weight,

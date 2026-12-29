@@ -676,8 +676,8 @@
     padding: 14px;
     background: var(--bg-card);
     border-radius: var(--radius);
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    justify-content: space-between;
     gap: 10px;
   }
   .stat .num { font-size: 22px; font-weight: 500; }
@@ -718,7 +718,7 @@
   /* inset shadow rather than a border so the day cell doesn't shift when selected */
   .cal-day.selected { box-shadow: inset 0 0 0 1px var(--blue); }
 
-  .detail-back {
+  .detail-back, .detail-edit {
     background: var(--bg-card);
     color: var(--text-muted);
     padding: 5px 10px;
@@ -726,7 +726,7 @@
     font-size: 12px;
     flex-shrink: 0;
   }
-  .detail-back:hover { background: var(--bg-card-hover); color: var(--text); }
+  .detail-back:hover, .detail-edit:hover { background: var(--bg-card-hover); color: var(--text); }
   .list-head {
     display: flex;
     align-items: center;
@@ -782,6 +782,49 @@
     border-top: 1px solid rgba(255,255,255,0.06);
     color: var(--text-muted);
     font-size: 12px;
+  }
+
+  /* Core workout */
+  .core-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .core-chip {
+    background: var(--bg-card);
+    color: var(--text-muted);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .core-chip:hover { background: var(--bg-card-hover); color: var(--text); }
+  .core-line { color: var(--text-muted); font-size: 12px; margin-top: 6px; overflow-wrap: anywhere; }
+  .detail-groups + .core-line { margin-top: 14px; font-size: 13px; }
+  .core-tag {
+    display: inline-block;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    padding: 1px 5px;
+    margin-right: 6px;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .detail-edit { margin-top: 14px; }
+  .detail-form { margin-top: 18px; }
+  /* A dot under the date, so it reads alongside the worked tint and the today border */
+  .cal-day.core { position: relative; }
+  .cal-day.core::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 3px;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: var(--text);
   }
 
   /* Autocomplete */

@@ -45,7 +45,7 @@ function exported(app, fn) {
 test('CSV keeps zeros and escapes quotes', async ({ app }) => {
   const set = { setNum: 1, exercise: 'Farmer "carry"', weight: 0, reps: 10, liftDuration: 0, restAfter: null, timestamp: 1 };
   await app.open({ store: { 'rt-history': [session('2026-12-20T09:00:00', { name: 'Leg "day", heavy', notes: 'line 1\nline 2', sets: [set] })] } });
-  expect(await exported(app, 'exportCSV')).toContain('"Leg ""day"", heavy","line 1\nline 2","1","Farmer ""carry""","0","10","0",""');
+  expect(await exported(app, 'exportCSV')).toContain('"Leg ""day"", heavy","line 1\nline 2","","1","Farmer ""carry""","0","10","0",""');
 });
 
 test('a JSON export imports back unchanged', async ({ app }) => {
