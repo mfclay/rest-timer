@@ -71,6 +71,19 @@ test('ending a session clears the saved copy', async ({ app }) => {
   expect(await app.stored('rt-history')).toHaveLength(1);
 });
 
+// Written out in full on purpose: this is what older versions saved, so it must keep loading
+test('resumes a session saved by an earlier version', async ({ app }) => {
+  const t = Date.parse('2026-12-28T09:59:30-07:00');
+  await app.open({ store: { 'rt-live': {
+    savedAt: t, mode: 'resting', sessionStart: t - 60_000, modeStart: t, currentSetNumber: 1,
+    currentExercise: 'Squat', currentWeight: 135, currentReps: 5, sessionName: 'Legs', sessionNotes: '',
+    paused: false, pausedAt: null,
+    setsThisSession: [{ setNum: 1, exercise: 'Squat', weight: 135, reps: 5, liftDuration: 60, restAfter: null, timestamp: t }],
+  } } });
+  await expect(app.page.locator('#state-label')).toHaveText('RESTING');
+  await expect(app.timer()).toHaveText('00:30');
+});
+
 test('an unreadable saved session is ignored', async ({ app }) => {
   await app.open({ store: { 'rt-live': '{bad' } });
   expect((await app.state()).mode).toBe('ready');

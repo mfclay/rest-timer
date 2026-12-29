@@ -9,6 +9,8 @@ const DEFAULT_QUICK_WEIGHTS = { lb: [25, 30, 35, 40, 45, 50], kg: [25, 30, 35, 4
 
 // Rest target for an exercise that doesn't have its own yet
 const DEFAULT_REST_SECONDS = 60;
+// How far past the target a rest goes before it turns amber and the second chime plays
+const OVER_REST_SECONDS = 15;
 
 const DEFAULT_SETTINGS = {
   globalRest: null,

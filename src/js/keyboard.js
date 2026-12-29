@@ -47,7 +47,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     togglePause();
   } else if (e.key === 'e' || e.key === 'E') {
-    if (STATE.mode === 'resting' && STATE.setsThisSession.length > 0) {
+    if (STATE.mode === MODE.RESTING && STATE.setsThisSession.length > 0) {
       e.preventDefault();
       openEditLastSet();
     }

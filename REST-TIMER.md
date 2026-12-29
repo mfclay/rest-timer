@@ -127,9 +127,9 @@ The browser runs one file, `index.html`, which is **generated** from `src/`. Bot
 src/page.html          the markup, with {{placeholders}} for the styles and script
 src/styles.css
 src/js/                plain scripts that share one scope, joined in this order:
-  defaults.js          version, default settings
-  state.js             STATE, SETTINGS and other in-memory state
+  defaults.js          version, default settings and timings
   storage.js           localStorage: settings, history, the session in progress
+  state.js             MODE, STATE, SETTINGS and other in-memory state
   time.js              clock that stops while paused, time formatting
   device.js            chimes (Web Audio) and screen wake lock
   render.js            render() = state + config + header + session rail
@@ -151,6 +151,10 @@ tests/                 browser tests (Playwright)
 | `npm run build` | Writes `index.html` from `src/` |
 | `npm run check` | Fails if `index.html` doesn't match `src/`, and says why |
 | `npm test` | Runs the check, then the browser tests |
+
+**Constants** live in the file that owns them, not in one shared file: `MODE` and `inSession()` in
+`state.js`, storage keys in `storage.js`, timings in `defaults.js`. Name a value when it's used in
+more than one place or its meaning isn't obvious.
 
 **The source hash.** The build puts a hash of `src/` and the version in a comment at the top of
 `index.html`, and its first 7 characters next to the version in Settings. `npm run check` rebuilds

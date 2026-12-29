@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
   Generated file: do not edit. Change the files in src/, then run: npm run build
-  Version: 1.3.0
-  Source hash: 9b8a67c9c9a6bcba6c6d6b95731828cc3b71e01cbf4d933e13a2b0b3ebd7908b
+  Version: 1.3.1
+  Source hash: 63cc8601474c15a8f6b7708aba85a57c94b584691b2216641b10082b59a499c5
 -->
 <html lang="en">
 <head>
@@ -1325,8 +1325,8 @@
 <script>
 // Shown at the bottom of Settings, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
-const APP_VERSION = '1.3.0';
-const APP_BUILD = '9b8a67c';
+const APP_VERSION = '1.3.1';
+const APP_BUILD = '63cc860';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
@@ -1334,6 +1334,8 @@ const DEFAULT_QUICK_WEIGHTS = { lb: [25, 30, 35, 40, 45, 50], kg: [25, 30, 35, 4
 
 // Rest target for an exercise that doesn't have its own yet
 const DEFAULT_REST_SECONDS = 60;
+// How far past the target a rest goes before it turns amber and the second chime plays
+const OVER_REST_SECONDS = 15;
 
 const DEFAULT_SETTINGS = {
   globalRest: null,
@@ -1371,34 +1373,14 @@ const DEFAULT_SETTINGS = {
   unit: 'lb',
 };
 
-// ============== STATE ==============
-const STATE = {
-  mode: 'ready', // 'ready' | 'lifting' | 'resting'
-  sessionStart: null,
-  modeStart: null,
-  currentSetNumber: 0,
-  currentExercise: null,
-  currentWeight: null,
-  currentReps: null,
-  setsThisSession: [],
-  sessionNotes: '',
-  sessionName: '',
-  sessionCore: '', // core workout note; saved with the live session, no UI for it yet
-  lastWarningPlayed: null, // 'target' | 'over' | null
-  paused: false,
-  pausedAt: null, // timestamp when pause started
-  pages: { exercise: 0, weight: 0, reps: 0 }, // pagination index per zone
-  configTab: 'exercise', // active tab in phone layout: 'exercise' | 'weight' | 'reps'
-};
+// ============== STORAGE ==============
+// Everything the app keeps in localStorage. Renaming a key would lose what's saved under it.
+const SETTINGS_KEY = 'rt-settings';
+const HISTORY_KEY = 'rt-history';
+const LIVE_KEY = 'rt-live';
 
 const unreadableData = []; // filled by readStored, reported once after the first render
-const SETTINGS = loadSettings();
-let history = loadHistory();
-let wakeLock = null;
-let timerInterval = null;
-let elapsedInterval = null;
 
-// ============== STORAGE ==============
 // Reads a saved value. If it's damaged, sets it aside under another key (so the next
 // save can't overwrite it) and returns null, so the app still opens.
 function readStored(key, label, isValid) {
@@ -1420,18 +1402,17 @@ function reportUnreadableData() {
 }
 
 function loadSettings() {
-  const stored = readStored('rt-settings', 'settings', v => v !== null && typeof v === 'object' && !Array.isArray(v));
+  const stored = readStored(SETTINGS_KEY, 'settings', v => v !== null && typeof v === 'object' && !Array.isArray(v));
   return { ...structuredClone(DEFAULT_SETTINGS), ...stored };
 }
-function saveSettings() { localStorage.setItem('rt-settings', JSON.stringify(SETTINGS)); }
+function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }
 function loadHistory() {
-  return readStored('rt-history', 'workout history', Array.isArray) ?? [];
+  return readStored(HISTORY_KEY, 'workout history', Array.isArray) ?? [];
 }
-function saveHistory() { localStorage.setItem('rt-history', JSON.stringify(history)); }
+function saveHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
 
 // The session in progress is saved on every change, so a reload (or the phone
 // dropping the tab between sets) picks up where it left off.
-const LIVE_KEY = 'rt-live';
 const LIVE_FIELDS = [
   'mode', 'sessionStart', 'modeStart', 'currentSetNumber',
   'currentExercise', 'currentWeight', 'currentReps', 'setsThisSession',
@@ -1440,10 +1421,10 @@ const LIVE_FIELDS = [
 // After this long with no activity, ask about the session instead of resuming it.
 const STALE_SESSION_MS = 3 * 60 * 60 * 1000;
 
-// Does nothing in 'ready': another tab, or a stale session waiting on an answer,
+// Does nothing outside a session: another tab, or a stale session waiting on an answer,
 // may still own the stored copy. Only resetSession and the stale prompt remove it.
 function saveLiveSession() {
-  if (STATE.mode === 'ready') return;
+  if (!inSession()) return;
   const live = { savedAt: Date.now() };
   LIVE_FIELDS.forEach(k => { live[k] = STATE[k]; });
   try { localStorage.setItem(LIVE_KEY, JSON.stringify(live)); }
@@ -1454,7 +1435,7 @@ function readLiveSession() {
   try {
     const live = JSON.parse(localStorage.getItem(LIVE_KEY));
     const usable = live
-      && (live.mode === 'lifting' || live.mode === 'resting')
+      && (live.mode === MODE.LIFTING || live.mode === MODE.RESTING)
       && [live.savedAt, live.sessionStart, live.modeStart].every(Number.isFinite)
       && (!live.paused || Number.isFinite(live.pausedAt))
       && Array.isArray(live.setsThisSession);
@@ -1465,6 +1446,38 @@ function readLiveSession() {
 function getRestTarget() {
   return SETTINGS.globalRest ?? SETTINGS.targets[STATE.currentExercise] ?? DEFAULT_REST_SECONDS;
 }
+
+// ============== STATE ==============
+// These values are saved in rt-live, so changing one would orphan a session in progress
+const MODE = Object.freeze({ READY: 'ready', LIFTING: 'lifting', RESTING: 'resting' });
+
+const STATE = {
+  mode: MODE.READY,
+  sessionStart: null,
+  modeStart: null,
+  currentSetNumber: 0,
+  currentExercise: null,
+  currentWeight: null,
+  currentReps: null,
+  setsThisSession: [],
+  sessionNotes: '',
+  sessionName: '',
+  sessionCore: '', // core workout note; saved with the live session, no UI for it yet
+  lastWarningPlayed: null, // 'target' | 'over' | null
+  paused: false,
+  pausedAt: null, // timestamp when pause started
+  pages: { exercise: 0, weight: 0, reps: 0 }, // pagination index per zone
+  configTab: 'exercise', // active tab in phone layout: 'exercise' | 'weight' | 'reps'
+};
+
+// Is a workout going on, whether lifting or resting?
+function inSession() { return STATE.mode !== MODE.READY; }
+
+const SETTINGS = loadSettings();
+let history = loadHistory();
+let wakeLock = null;
+let timerInterval = null;
+let elapsedInterval = null;
 
 // ============== TIME UTILS ==============
 // The clock for lift and rest durations: it stops while paused.
@@ -1555,7 +1568,7 @@ function renderHeader() {
   const setEl = document.getElementById('set-counter');
   const endBtn = document.getElementById('end-btn');
   const footer = document.getElementById('footer');
-  if (STATE.mode === 'ready') {
+  if (!inSession()) {
     elapsedEl.style.display = 'none';
     setEl.style.display = 'none';
     endBtn.style.display = 'none';
@@ -1587,9 +1600,9 @@ function renderState() {
   const btn = document.getElementById('primary-btn');
 
   const stage = document.querySelector('.stage');
-  stage.classList.toggle('interactive', STATE.mode !== 'ready');
+  stage.classList.toggle('interactive', inSession());
 
-  if (STATE.mode === 'ready') {
+  if (STATE.mode === MODE.READY) {
     label.textContent = 'READY';
     label.className = 'state-label ready';
     timer.textContent = '00:00';
@@ -1597,7 +1610,7 @@ function renderState() {
     meta.textContent = '';
     btn.innerHTML = 'Begin session <span class="kbd">SPACE</span>';
     btn.className = 'primary-btn';
-  } else if (STATE.mode === 'lifting') {
+  } else if (STATE.mode === MODE.LIFTING) {
     label.innerHTML = 'LIFTING' + (STATE.paused ? '<span class="paused-badge">PAUSED</span>' : '');
     label.className = 'state-label lifting';
     timer.className = STATE.paused ? 'timer paused' : 'timer';
@@ -1605,7 +1618,7 @@ function renderState() {
     btn.className = 'primary-btn';
     const desc = [STATE.currentExercise, STATE.currentWeight ? `${STATE.currentWeight} ${SETTINGS.unit}` : null, STATE.currentReps ? `${STATE.currentReps} reps` : null].filter(Boolean).join(' · ');
     meta.textContent = desc;
-  } else if (STATE.mode === 'resting') {
+  } else if (STATE.mode === MODE.RESTING) {
     label.innerHTML = 'RESTING' + (STATE.paused ? '<span class="paused-badge">PAUSED</span>' : '');
     label.className = 'state-label resting';
     btn.innerHTML = 'Start next set <span class="kbd">SPACE</span>';
@@ -1759,13 +1772,13 @@ function defaultQuickWeights() {
 
 // ============== ACTIONS ==============
 function primaryAction() {
-  if (STATE.mode === 'ready') beginSession();
-  else if (STATE.mode === 'lifting') finishLifting();
-  else if (STATE.mode === 'resting') startNextSet();
+  if (STATE.mode === MODE.READY) beginSession();
+  else if (STATE.mode === MODE.LIFTING) finishLifting();
+  else if (STATE.mode === MODE.RESTING) startNextSet();
 }
 
 function togglePause() {
-  if (STATE.mode === 'ready') return;
+  if (!inSession()) return;
   if (STATE.paused) {
     // Resume — shift modeStart forward by the paused duration so the timer continues from where it was
     const pausedDuration = Date.now() - STATE.pausedAt;
@@ -1863,7 +1876,7 @@ function saveEditedSet() {
 // those durations depend on the mode's start time and pause.
 function transition(nextMode) {
   STATE.mode = nextMode;
-  STATE.modeStart = nextMode === 'ready' ? null : Date.now();
+  STATE.modeStart = nextMode === MODE.READY ? null : Date.now();
   STATE.paused = false;
   STATE.pausedAt = null;
   STATE.lastWarningPlayed = null;
@@ -1890,12 +1903,12 @@ function closeRest() {
 }
 
 function discardSet() {
-  if (STATE.mode === 'ready') return;
+  if (!inSession()) return;
   if (!confirm('Discard this set? It will not be logged to history.')) return;
   // While lifting, no set has been logged yet, so restarting the lift is enough.
   // While resting, the last logged set is the one being discarded.
-  if (STATE.mode === 'resting') STATE.setsThisSession.pop();
-  transition('lifting');
+  if (STATE.mode === MODE.RESTING) STATE.setsThisSession.pop();
+  transition(MODE.LIFTING);
 }
 
 function beginSession() {
@@ -1906,7 +1919,7 @@ function beginSession() {
   STATE.currentExercise = firstEx;
   STATE.currentWeight = SETTINGS.quickWeights[firstEx]?.[0] ?? null;
   STATE.currentReps = SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] ?? null);
-  transition('lifting');
+  transition(MODE.LIFTING);
   startTimer();
   startElapsed();
   requestWakeLock();
@@ -1914,13 +1927,13 @@ function beginSession() {
 
 function finishLifting() {
   logCurrentSet();
-  transition('resting');
+  transition(MODE.RESTING);
 }
 
 function startNextSet() {
   closeRest();
   STATE.currentSetNumber++;
-  transition('lifting');
+  transition(MODE.LIFTING);
 }
 
 function startTimer() {
@@ -1943,13 +1956,13 @@ function updateElapsed() {
 // Which rest cue applies after this many seconds: null, 'target' or 'over'
 function restCue(elapsed) {
   const target = getRestTarget();
-  if (elapsed >= target + 15) return 'over'; // amber kicks in 15s after target
+  if (elapsed >= target + OVER_REST_SECONDS) return 'over';
   if (elapsed >= target) return 'target';
   return null;
 }
 
 function updateTimer() {
-  if (!STATE.modeStart || STATE.mode === 'ready') return;
+  if (!STATE.modeStart || !inSession()) return;
   const elapsed = secondsInMode();
   const timer = document.getElementById('timer');
   const label = document.getElementById('state-label');
@@ -1960,7 +1973,7 @@ function updateTimer() {
     return;
   }
 
-  if (STATE.mode === 'resting') {
+  if (STATE.mode === MODE.RESTING) {
     const cue = restCue(elapsed);
     if (cue === 'over') {
       timer.className = 'timer amber target-reached';
@@ -1995,7 +2008,7 @@ function restoreLiveSession() {
 function adoptLiveSession(live) {
   LIVE_FIELDS.forEach(k => { if (k in live) STATE[k] = live[k]; });
   // Count any cue already passed as played, so reloading doesn't replay the chime
-  STATE.lastWarningPlayed = STATE.mode === 'resting' ? restCue(secondsInMode()) : null;
+  STATE.lastWarningPlayed = STATE.mode === MODE.RESTING ? restCue(secondsInMode()) : null;
   document.getElementById('session-name-input').value = STATE.sessionName;
   render();
   startTimer();
@@ -2007,7 +2020,7 @@ function showStalePrompt(live) {
   const when = new Date(live.sessionStart).toLocaleString('default', { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   document.getElementById('stale-summary').textContent =
     `Your session from ${when} was never ended. It has ${plural(live.setsThisSession.length, 'logged set')}.`
-    + (live.mode === 'lifting' ? ' The set that was in progress won\'t be included.' : '');
+    + (live.mode === MODE.LIFTING ? ' The set that was in progress won\'t be included.' : '');
   document.querySelector('.app').inert = true;
   openModal('stale-modal');
   document.getElementById('stale-save-btn').focus();
@@ -2040,19 +2053,22 @@ function discardStaleSession() {
 // Keep a second open tab in step. Otherwise it would write its own outdated copy of
 // the session or the history over this one.
 window.addEventListener('storage', (e) => {
-  if (e.key === 'rt-history') history = loadHistory();
+  if (e.key === HISTORY_KEY) history = loadHistory();
   if (e.key !== LIVE_KEY) return;
   closeStalePrompt();
   const live = readLiveSession();
   if (live) {
     adoptLiveSession(live);
-  } else if (STATE.mode !== 'ready') {
+  } else if (inSession()) {
     closeModal('end-modal');
     resetSession();
   }
 });
 
 // ============== CONFIG SELECTORS ==============
+// Phones show one zone at a time, in tabs. Keep the width in step with styles.css.
+function isPhoneLayout() { return window.matchMedia('(max-width: 599px)').matches; }
+
 function selectExercise(name) {
   STATE.currentExercise = name;
   STATE.pages.weight = 0;
@@ -2063,13 +2079,13 @@ function selectExercise(name) {
   } else {
     STATE.currentWeight = SETTINGS.quickWeights[name]?.[0] ?? null;
   }
-  if (window.matchMedia('(max-width: 599px)').matches) STATE.configTab = 'weight';
+  if (isPhoneLayout()) STATE.configTab = 'weight';
   saveLiveSession();
   render();
 }
 function selectWeight(w) {
   STATE.currentWeight = w;
-  if (window.matchMedia('(max-width: 599px)').matches) STATE.configTab = 'reps';
+  if (isPhoneLayout()) STATE.configTab = 'reps';
   saveLiveSession();
   render();
 }
@@ -2218,7 +2234,7 @@ function toggleWake() {
   SETTINGS.wake = !SETTINGS.wake;
   document.getElementById('wake-toggle').classList.toggle('on', SETTINGS.wake);
   saveSettings();
-  if (SETTINGS.wake && STATE.mode !== 'ready') requestWakeLock();
+  if (SETTINGS.wake && inSession()) requestWakeLock();
   else releaseWakeLock();
 }
 function setUnit(u) {
@@ -2272,7 +2288,7 @@ function renderHistory() {
     historyView.mode = 'list';  // session vanished (e.g. history reimported)
   }
   wrap.classList.add('history-grid');
-  if (history.length === 0 && STATE.mode === 'ready') {
+  if (history.length === 0 && !inSession()) {
     wrap.innerHTML = '<div class="empty-history" style="grid-column:1/-1;">No sessions yet. Start your first one to see it here.</div>';
     return;
   }
@@ -2283,7 +2299,7 @@ function renderHistory() {
 // detail view can treat "today, still going" like any other workout.
 function allSessionEntries() {
   const entries = history.map(s => ({ key: String(s.startTime), active: false, session: s }));
-  if (STATE.mode !== 'ready' && STATE.sessionStart) {
+  if (inSession() && STATE.sessionStart) {
     entries.push({
       key: 'current',
       active: true,
@@ -2392,7 +2408,7 @@ function renderCalendar() {
       .filter(s => { const d = new Date(s.startTime); return d.getMonth() === calMonth && d.getFullYear() === calYear; })
       .map(s => new Date(s.startTime).getDate())
   );
-  if (STATE.mode !== 'ready' && new Date(STATE.sessionStart).getMonth() === calMonth && new Date(STATE.sessionStart).getFullYear() === calYear) {
+  if (inSession() && new Date(STATE.sessionStart).getMonth() === calMonth && new Date(STATE.sessionStart).getFullYear() === calYear) {
     workedDays.add(new Date(STATE.sessionStart).getDate());
   }
 
@@ -2451,7 +2467,7 @@ function calendarDaysAgo(date) {
 function renderSessionList() {
   const f = historyView.dayFilter;
   let items = [];
-  if (STATE.mode !== 'ready' && (!f || sameDay(STATE.sessionStart, f.day, f.month, f.year))) {
+  if (inSession() && (!f || sameDay(STATE.sessionStart, f.day, f.month, f.year))) {
     const dur = Math.floor((Date.now() - STATE.sessionStart) / 1000);
     const totalSets = STATE.setsThisSession.length;
     const exercises = new Set(STATE.setsThisSession.map(s => s.exercise)).size;
@@ -2509,11 +2525,11 @@ function keepEndDraft() {
   saveLiveSession();
 }
 function endSession() {
-  if (STATE.mode === 'ready') return;
+  if (!inSession()) return;
   STATE.sessionName = document.getElementById('end-name').value.trim() || 'Untitled';
   STATE.sessionNotes = document.getElementById('end-notes').value;
   // If currently lifting, log that set first
-  if (STATE.mode === 'lifting') logCurrentSet();
+  if (STATE.mode === MODE.LIFTING) logCurrentSet();
   else closeRest();
   addToHistory({
     startTime: STATE.sessionStart,
@@ -2550,7 +2566,7 @@ function resetSession() {
   if (elapsedInterval) clearInterval(elapsedInterval);
   releaseWakeLock();
   localStorage.removeItem(LIVE_KEY);
-  transition('ready');
+  transition(MODE.READY);
 }
 
 function getLastRestForExercise(name) {
@@ -2687,7 +2703,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     togglePause();
   } else if (e.key === 'e' || e.key === 'E') {
-    if (STATE.mode === 'resting' && STATE.setsThisSession.length > 0) {
+    if (STATE.mode === MODE.RESTING && STATE.setsThisSession.length > 0) {
       e.preventDefault();
       openEditLastSet();
     }
@@ -2711,7 +2727,7 @@ const MODAL_KEEP_DRAFT = {
 
 // Wake lock on visibility change
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && STATE.mode !== 'ready' && SETTINGS.wake) {
+  if (document.visibilityState === 'visible' && inSession() && SETTINGS.wake) {
     requestWakeLock();
   }
 });
@@ -2725,7 +2741,7 @@ reportUnreadableData();
 
 // Clicking anywhere in the stage (outside the primary button and session rail) triggers primaryAction
 document.querySelector('.stage').addEventListener('click', (e) => {
-  if (STATE.mode === 'ready') return;
+  if (!inSession()) return;
   if (e.target.closest('#primary-btn')) return;
   if (e.target.closest('.session-rail-item')) return;
   primaryAction();

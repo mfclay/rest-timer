@@ -21,7 +21,7 @@ function renderHistory() {
     historyView.mode = 'list';  // session vanished (e.g. history reimported)
   }
   wrap.classList.add('history-grid');
-  if (history.length === 0 && STATE.mode === 'ready') {
+  if (history.length === 0 && !inSession()) {
     wrap.innerHTML = '<div class="empty-history" style="grid-column:1/-1;">No sessions yet. Start your first one to see it here.</div>';
     return;
   }
@@ -32,7 +32,7 @@ function renderHistory() {
 // detail view can treat "today, still going" like any other workout.
 function allSessionEntries() {
   const entries = history.map(s => ({ key: String(s.startTime), active: false, session: s }));
-  if (STATE.mode !== 'ready' && STATE.sessionStart) {
+  if (inSession() && STATE.sessionStart) {
     entries.push({
       key: 'current',
       active: true,
@@ -141,7 +141,7 @@ function renderCalendar() {
       .filter(s => { const d = new Date(s.startTime); return d.getMonth() === calMonth && d.getFullYear() === calYear; })
       .map(s => new Date(s.startTime).getDate())
   );
-  if (STATE.mode !== 'ready' && new Date(STATE.sessionStart).getMonth() === calMonth && new Date(STATE.sessionStart).getFullYear() === calYear) {
+  if (inSession() && new Date(STATE.sessionStart).getMonth() === calMonth && new Date(STATE.sessionStart).getFullYear() === calYear) {
     workedDays.add(new Date(STATE.sessionStart).getDate());
   }
 
@@ -200,7 +200,7 @@ function calendarDaysAgo(date) {
 function renderSessionList() {
   const f = historyView.dayFilter;
   let items = [];
-  if (STATE.mode !== 'ready' && (!f || sameDay(STATE.sessionStart, f.day, f.month, f.year))) {
+  if (inSession() && (!f || sameDay(STATE.sessionStart, f.day, f.month, f.year))) {
     const dur = Math.floor((Date.now() - STATE.sessionStart) / 1000);
     const totalSets = STATE.setsThisSession.length;
     const exercises = new Set(STATE.setsThisSession.map(s => s.exercise)).size;

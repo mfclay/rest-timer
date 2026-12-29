@@ -12,11 +12,11 @@ function keepEndDraft() {
   saveLiveSession();
 }
 function endSession() {
-  if (STATE.mode === 'ready') return;
+  if (!inSession()) return;
   STATE.sessionName = document.getElementById('end-name').value.trim() || 'Untitled';
   STATE.sessionNotes = document.getElementById('end-notes').value;
   // If currently lifting, log that set first
-  if (STATE.mode === 'lifting') logCurrentSet();
+  if (STATE.mode === MODE.LIFTING) logCurrentSet();
   else closeRest();
   addToHistory({
     startTime: STATE.sessionStart,
@@ -53,7 +53,7 @@ function resetSession() {
   if (elapsedInterval) clearInterval(elapsedInterval);
   releaseWakeLock();
   localStorage.removeItem(LIVE_KEY);
-  transition('ready');
+  transition(MODE.READY);
 }
 
 function getLastRestForExercise(name) {

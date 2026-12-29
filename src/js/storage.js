@@ -1,4 +1,11 @@
 // ============== STORAGE ==============
+// Everything the app keeps in localStorage. Renaming a key would lose what's saved under it.
+const SETTINGS_KEY = 'rt-settings';
+const HISTORY_KEY = 'rt-history';
+const LIVE_KEY = 'rt-live';
+
+const unreadableData = []; // filled by readStored, reported once after the first render
+
 // Reads a saved value. If it's damaged, sets it aside under another key (so the next
 // save can't overwrite it) and returns null, so the app still opens.
 function readStored(key, label, isValid) {
@@ -20,18 +27,17 @@ function reportUnreadableData() {
 }
 
 function loadSettings() {
-  const stored = readStored('rt-settings', 'settings', v => v !== null && typeof v === 'object' && !Array.isArray(v));
+  const stored = readStored(SETTINGS_KEY, 'settings', v => v !== null && typeof v === 'object' && !Array.isArray(v));
   return { ...structuredClone(DEFAULT_SETTINGS), ...stored };
 }
-function saveSettings() { localStorage.setItem('rt-settings', JSON.stringify(SETTINGS)); }
+function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }
 function loadHistory() {
-  return readStored('rt-history', 'workout history', Array.isArray) ?? [];
+  return readStored(HISTORY_KEY, 'workout history', Array.isArray) ?? [];
 }
-function saveHistory() { localStorage.setItem('rt-history', JSON.stringify(history)); }
+function saveHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
 
 // The session in progress is saved on every change, so a reload (or the phone
 // dropping the tab between sets) picks up where it left off.
-const LIVE_KEY = 'rt-live';
 const LIVE_FIELDS = [
   'mode', 'sessionStart', 'modeStart', 'currentSetNumber',
   'currentExercise', 'currentWeight', 'currentReps', 'setsThisSession',
@@ -40,10 +46,10 @@ const LIVE_FIELDS = [
 // After this long with no activity, ask about the session instead of resuming it.
 const STALE_SESSION_MS = 3 * 60 * 60 * 1000;
 
-// Does nothing in 'ready': another tab, or a stale session waiting on an answer,
+// Does nothing outside a session: another tab, or a stale session waiting on an answer,
 // may still own the stored copy. Only resetSession and the stale prompt remove it.
 function saveLiveSession() {
-  if (STATE.mode === 'ready') return;
+  if (!inSession()) return;
   const live = { savedAt: Date.now() };
   LIVE_FIELDS.forEach(k => { live[k] = STATE[k]; });
   try { localStorage.setItem(LIVE_KEY, JSON.stringify(live)); }
@@ -54,7 +60,7 @@ function readLiveSession() {
   try {
     const live = JSON.parse(localStorage.getItem(LIVE_KEY));
     const usable = live
-      && (live.mode === 'lifting' || live.mode === 'resting')
+      && (live.mode === MODE.LIFTING || live.mode === MODE.RESTING)
       && [live.savedAt, live.sessionStart, live.modeStart].every(Number.isFinite)
       && (!live.paused || Number.isFinite(live.pausedAt))
       && Array.isArray(live.setsThisSession);
