@@ -1,6 +1,6 @@
 // Wake lock on visibility change
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && STATE.mode !== 'ready' && SETTINGS.wake) {
+  if (document.visibilityState === 'visible' && inSession() && SETTINGS.wake) {
     requestWakeLock();
   }
 });
@@ -14,7 +14,7 @@ reportUnreadableData();
 
 // Clicking anywhere in the stage (outside the primary button and session rail) triggers primaryAction
 document.querySelector('.stage').addEventListener('click', (e) => {
-  if (STATE.mode === 'ready') return;
+  if (!inSession()) return;
   if (e.target.closest('#primary-btn')) return;
   if (e.target.closest('.session-rail-item')) return;
   primaryAction();

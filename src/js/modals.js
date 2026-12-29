@@ -86,7 +86,7 @@ function toggleWake() {
   SETTINGS.wake = !SETTINGS.wake;
   document.getElementById('wake-toggle').classList.toggle('on', SETTINGS.wake);
   saveSettings();
-  if (SETTINGS.wake && STATE.mode !== 'ready') requestWakeLock();
+  if (SETTINGS.wake && inSession()) requestWakeLock();
   else releaseWakeLock();
 }
 function setUnit(u) {

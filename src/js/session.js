@@ -1,12 +1,12 @@
 // ============== ACTIONS ==============
 function primaryAction() {
-  if (STATE.mode === 'ready') beginSession();
-  else if (STATE.mode === 'lifting') finishLifting();
-  else if (STATE.mode === 'resting') startNextSet();
+  if (STATE.mode === MODE.READY) beginSession();
+  else if (STATE.mode === MODE.LIFTING) finishLifting();
+  else if (STATE.mode === MODE.RESTING) startNextSet();
 }
 
 function togglePause() {
-  if (STATE.mode === 'ready') return;
+  if (!inSession()) return;
   if (STATE.paused) {
     // Resume — shift modeStart forward by the paused duration so the timer continues from where it was
     const pausedDuration = Date.now() - STATE.pausedAt;
@@ -104,7 +104,7 @@ function saveEditedSet() {
 // those durations depend on the mode's start time and pause.
 function transition(nextMode) {
   STATE.mode = nextMode;
-  STATE.modeStart = nextMode === 'ready' ? null : Date.now();
+  STATE.modeStart = nextMode === MODE.READY ? null : Date.now();
   STATE.paused = false;
   STATE.pausedAt = null;
   STATE.lastWarningPlayed = null;
@@ -131,12 +131,12 @@ function closeRest() {
 }
 
 function discardSet() {
-  if (STATE.mode === 'ready') return;
+  if (!inSession()) return;
   if (!confirm('Discard this set? It will not be logged to history.')) return;
   // While lifting, no set has been logged yet, so restarting the lift is enough.
   // While resting, the last logged set is the one being discarded.
-  if (STATE.mode === 'resting') STATE.setsThisSession.pop();
-  transition('lifting');
+  if (STATE.mode === MODE.RESTING) STATE.setsThisSession.pop();
+  transition(MODE.LIFTING);
 }
 
 function beginSession() {
@@ -147,7 +147,7 @@ function beginSession() {
   STATE.currentExercise = firstEx;
   STATE.currentWeight = SETTINGS.quickWeights[firstEx]?.[0] ?? null;
   STATE.currentReps = SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] ?? null);
-  transition('lifting');
+  transition(MODE.LIFTING);
   startTimer();
   startElapsed();
   requestWakeLock();
@@ -155,13 +155,13 @@ function beginSession() {
 
 function finishLifting() {
   logCurrentSet();
-  transition('resting');
+  transition(MODE.RESTING);
 }
 
 function startNextSet() {
   closeRest();
   STATE.currentSetNumber++;
-  transition('lifting');
+  transition(MODE.LIFTING);
 }
 
 function startTimer() {
@@ -184,13 +184,13 @@ function updateElapsed() {
 // Which rest cue applies after this many seconds: null, 'target' or 'over'
 function restCue(elapsed) {
   const target = getRestTarget();
-  if (elapsed >= target + 15) return 'over'; // amber kicks in 15s after target
+  if (elapsed >= target + OVER_REST_SECONDS) return 'over';
   if (elapsed >= target) return 'target';
   return null;
 }
 
 function updateTimer() {
-  if (!STATE.modeStart || STATE.mode === 'ready') return;
+  if (!STATE.modeStart || !inSession()) return;
   const elapsed = secondsInMode();
   const timer = document.getElementById('timer');
   const label = document.getElementById('state-label');
@@ -201,7 +201,7 @@ function updateTimer() {
     return;
   }
 
-  if (STATE.mode === 'resting') {
+  if (STATE.mode === MODE.RESTING) {
     const cue = restCue(elapsed);
     if (cue === 'over') {
       timer.className = 'timer amber target-reached';

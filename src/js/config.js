@@ -1,4 +1,7 @@
 // ============== CONFIG SELECTORS ==============
+// Phones show one zone at a time, in tabs. Keep the width in step with styles.css.
+function isPhoneLayout() { return window.matchMedia('(max-width: 599px)').matches; }
+
 function selectExercise(name) {
   STATE.currentExercise = name;
   STATE.pages.weight = 0;
@@ -9,13 +12,13 @@ function selectExercise(name) {
   } else {
     STATE.currentWeight = SETTINGS.quickWeights[name]?.[0] ?? null;
   }
-  if (window.matchMedia('(max-width: 599px)').matches) STATE.configTab = 'weight';
+  if (isPhoneLayout()) STATE.configTab = 'weight';
   saveLiveSession();
   render();
 }
 function selectWeight(w) {
   STATE.currentWeight = w;
-  if (window.matchMedia('(max-width: 599px)').matches) STATE.configTab = 'reps';
+  if (isPhoneLayout()) STATE.configTab = 'reps';
   saveLiveSession();
   render();
 }

@@ -15,9 +15,10 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8').replaceAll('\r\
 
 const PAGE = 'src/page.html';
 const STYLES = 'src/styles.css';
-// All of these share one scope, and run in this order.
+// All of these share one scope, and run in this order. storage comes before state because
+// state loads the saved settings and history as soon as it runs.
 const SCRIPTS = [
-  'defaults', 'state', 'storage', 'time', 'device', 'render', 'session', 'live-session',
+  'defaults', 'storage', 'state', 'time', 'device', 'render', 'session', 'live-session',
   'config', 'modals', 'history', 'end-session', 'export-import', 'keyboard', 'start',
 ].map((name) => `src/js/${name}.js`);
 

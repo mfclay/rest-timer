@@ -11,7 +11,7 @@ function renderHeader() {
   const setEl = document.getElementById('set-counter');
   const endBtn = document.getElementById('end-btn');
   const footer = document.getElementById('footer');
-  if (STATE.mode === 'ready') {
+  if (!inSession()) {
     elapsedEl.style.display = 'none';
     setEl.style.display = 'none';
     endBtn.style.display = 'none';
@@ -43,9 +43,9 @@ function renderState() {
   const btn = document.getElementById('primary-btn');
 
   const stage = document.querySelector('.stage');
-  stage.classList.toggle('interactive', STATE.mode !== 'ready');
+  stage.classList.toggle('interactive', inSession());
 
-  if (STATE.mode === 'ready') {
+  if (STATE.mode === MODE.READY) {
     label.textContent = 'READY';
     label.className = 'state-label ready';
     timer.textContent = '00:00';
@@ -53,7 +53,7 @@ function renderState() {
     meta.textContent = '';
     btn.innerHTML = 'Begin session <span class="kbd">SPACE</span>';
     btn.className = 'primary-btn';
-  } else if (STATE.mode === 'lifting') {
+  } else if (STATE.mode === MODE.LIFTING) {
     label.innerHTML = 'LIFTING' + (STATE.paused ? '<span class="paused-badge">PAUSED</span>' : '');
     label.className = 'state-label lifting';
     timer.className = STATE.paused ? 'timer paused' : 'timer';
@@ -61,7 +61,7 @@ function renderState() {
     btn.className = 'primary-btn';
     const desc = [STATE.currentExercise, STATE.currentWeight ? `${STATE.currentWeight} ${SETTINGS.unit}` : null, STATE.currentReps ? `${STATE.currentReps} reps` : null].filter(Boolean).join(' · ');
     meta.textContent = desc;
-  } else if (STATE.mode === 'resting') {
+  } else if (STATE.mode === MODE.RESTING) {
     label.innerHTML = 'RESTING' + (STATE.paused ? '<span class="paused-badge">PAUSED</span>' : '');
     label.className = 'state-label resting';
     btn.innerHTML = 'Start next set <span class="kbd">SPACE</span>';

@@ -9,7 +9,7 @@ function restoreLiveSession() {
 function adoptLiveSession(live) {
   LIVE_FIELDS.forEach(k => { if (k in live) STATE[k] = live[k]; });
   // Count any cue already passed as played, so reloading doesn't replay the chime
-  STATE.lastWarningPlayed = STATE.mode === 'resting' ? restCue(secondsInMode()) : null;
+  STATE.lastWarningPlayed = STATE.mode === MODE.RESTING ? restCue(secondsInMode()) : null;
   document.getElementById('session-name-input').value = STATE.sessionName;
   render();
   startTimer();
@@ -21,7 +21,7 @@ function showStalePrompt(live) {
   const when = new Date(live.sessionStart).toLocaleString('default', { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   document.getElementById('stale-summary').textContent =
     `Your session from ${when} was never ended. It has ${plural(live.setsThisSession.length, 'logged set')}.`
-    + (live.mode === 'lifting' ? ' The set that was in progress won\'t be included.' : '');
+    + (live.mode === MODE.LIFTING ? ' The set that was in progress won\'t be included.' : '');
   document.querySelector('.app').inert = true;
   openModal('stale-modal');
   document.getElementById('stale-save-btn').focus();
@@ -54,13 +54,13 @@ function discardStaleSession() {
 // Keep a second open tab in step. Otherwise it would write its own outdated copy of
 // the session or the history over this one.
 window.addEventListener('storage', (e) => {
-  if (e.key === 'rt-history') history = loadHistory();
+  if (e.key === HISTORY_KEY) history = loadHistory();
   if (e.key !== LIVE_KEY) return;
   closeStalePrompt();
   const live = readLiveSession();
   if (live) {
     adoptLiveSession(live);
-  } else if (STATE.mode !== 'ready') {
+  } else if (inSession()) {
     closeModal('end-modal');
     resetSession();
   }

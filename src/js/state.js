@@ -1,6 +1,9 @@
 // ============== STATE ==============
+// These values are saved in rt-live, so changing one would orphan a session in progress
+const MODE = Object.freeze({ READY: 'ready', LIFTING: 'lifting', RESTING: 'resting' });
+
 const STATE = {
-  mode: 'ready', // 'ready' | 'lifting' | 'resting'
+  mode: MODE.READY,
   sessionStart: null,
   modeStart: null,
   currentSetNumber: 0,
@@ -18,7 +21,9 @@ const STATE = {
   configTab: 'exercise', // active tab in phone layout: 'exercise' | 'weight' | 'reps'
 };
 
-const unreadableData = []; // filled by readStored, reported once after the first render
+// Is a workout going on, whether lifting or resting?
+function inSession() { return STATE.mode !== MODE.READY; }
+
 const SETTINGS = loadSettings();
 let history = loadHistory();
 let wakeLock = null;

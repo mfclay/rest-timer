@@ -413,7 +413,7 @@ Branch: `docs-and-cleanup`
 | 0 Prep | Favicon shipped. Still open: the `agents-md` worktree, the history backup |
 | 1 Transitions, pause, live session (and B3) | Shipped in version 1.1 |
 | 2 Small bugs | Shipped in version 1.2 |
-| Source files, build and tests (added 2026-12-28) | Built on `split-source-and-add-tests` as version 1.3.0 |
+| Source files, build and tests (added 2026-12-28) | Shipped in version 1.3.0 |
 | 3 Delegated handlers | Not started |
 | 4 Schema, backup, import | Not started |
 | 5 Core workout tracking | Not started |
