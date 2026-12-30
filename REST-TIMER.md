@@ -109,12 +109,35 @@ Three keys:
 }
 ```
 
-History viewing happens in the History modal, which has two screens:
+`coreFilled` in `rt-settings` means past notes have already been offered for the Core field.
 
-1. **List** — calendar on the left (worked days are tinted; click one to open that day), recent sessions on the right (click a card to open it). Clicking a day with several sessions filters the list to that day instead of jumping straight in; clicking a day with exactly one opens it directly. On phones (≤599px) the two stack vertically — side by side clips the cards.
-2. **Detail** — one session's sets, grouped by exercise in the order each was first performed, with per-exercise set count and volume, each set's `weight × reps` and the rest that followed it, then the core line, session notes and totals. Core and notes can be edited on finished sessions; sets can't. A finished session can also be deleted. "← Back" returns to the list.
+**Importing merges.** A JSON import adds the sessions this browser doesn't have, matched by start
+time, and leaves the rest as they are. There's no sync, so this is how a laptop and a phone share
+a history.
 
-The in-progress session appears in both screens (as `IN PROGRESS`) and drills in the same way, so you can review what you've done mid-workout.
+---
+
+## History
+
+One dialog, with a time range (4 weeks, 3 months, All) that applies to everything in it.
+
+- **Calendar**, on the left. It shows the month of whichever session is at the top of the list, and
+  clicking a day goes to that session. Phones have no room beside the list, so each month's
+  calendar is in the list instead.
+- **Weekly grid**: a row per exercise and a cell per week, brighter for more sets. Exercises done
+  on only one day are behind "Show N more". Core has a row too.
+- **One exercise**: clicking its row, or its name on a card, narrows the calendar and list to it
+  and replaces the grid with a chart. Core opens a grid of its kinds instead.
+- **Sessions**: a card shows each exercise's best set and whether it beat the last time (▲ = ▼).
+  Clicking a card opens it in place, with every set and rest, and buttons to edit core and notes or
+  delete the session. Sets can't be edited. The session in progress is included.
+
+**Best set** compares sets by estimated one-rep max (Epley: weight × (1 + reps ÷ 30)), so 90 × 12
+beats 90 × 10. An exercise never done with weight is compared by reps. The chart's line breaks
+where more than 4 weeks passed, so time off doesn't look like a trend.
+
+Clicks inside History go through one listener: elements have `data-history` (a key of
+`HISTORY_ACTIONS`) and `data-value`, so names are never part of the code.
 
 ---
 
@@ -129,8 +152,11 @@ but not added still counts when the dialog closes.
 It's saved as one line of text with commas between exercises, so a comma can't be part of a name.
 Reps stay inside the text and aren't parsed.
 
-In History it shows as a tag on the session card, a line in the detail view, a dot on the calendar
-day, and "with core" in the month's totals. CSV has a `session_core` column.
+In History it shows on session cards, in the totals, and as a row in the weekly grid. CSV has a
+`session_core` column.
+
+Core used to go in the notes. If past notes seem to mention it, Settings → Data offers once to fill
+in the Core field from them. `guessCore()` makes the suggestions, and each can be changed first.
 
 ---
 
@@ -153,7 +179,9 @@ src/js/                plain scripts that share one scope, joined in this order:
   config.js            choosing exercise, weight and reps
   modals.js            opening and closing dialogs, Settings, Notes
   core.js              the Core field: its pills, and reading and saving them
-  history.js           calendar, session list, session detail
+  progress.js          History's numbers: best sets, the weekly grid, the chart
+  history.js           the History page: calendar, list, one exercise's view
+  fill-core.js         the one-time offer to fill in core from past notes
   end-session.js       End session dialog, session-name suggestions
   export-import.js     CSV and JSON
   keyboard.js          shortcuts, Enter and Esc in dialogs
@@ -210,7 +238,6 @@ Frequencies are hardcoded in `chimeTarget()` and `chimeOver()`.
 
 ## Things that would be reasonable to add
 
-- Charts/trends for an exercise across sessions (history tab is currently a list view)
 - Per-set notes (the app has session-level notes only)
 - Programmable workout templates ("today is push day → these exercises in this order")
 - PWA manifest + service worker for offline install

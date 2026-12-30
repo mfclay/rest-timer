@@ -15,6 +15,10 @@ function fmtTimeLong(seconds) {
   if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
   return `${m}:${String(s).padStart(2,'0')}`;
 }
+function fmtDuration(seconds) {
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
 function plural(n, word) { return `${n} ${word}${n === 1 ? '' : 's'}`; }
 function parseTimeStr(str) {
   const parts = str.split(':');

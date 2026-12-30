@@ -47,14 +47,32 @@ function importData(e) {
   reader.onload = (ev) => {
     try {
       const data = JSON.parse(ev.target.result);
-      if (Array.isArray(data)) {
-        history = data;
-        saveHistory();
-        alert('Imported ' + data.length + ' sessions.');
-      }
+      if (!Array.isArray(data)) throw new Error('Not a list of sessions');
+      alert(mergeSessions(data));
+      renderFillCoreButton();
     } catch (err) {
-      alert('Could not parse file. Only JSON exports are importable.');
+      alert('Could not read that file, so nothing was imported. Only JSON exports from this app can be imported.');
     }
   };
   reader.readAsText(file);
+  e.target.value = ''; // so the same file can be chosen again
+}
+
+// Adds the sessions this browser doesn't have, going by start time. The ones it does have stay
+// as they are. Returns a message saying what happened.
+function mergeSessions(data) {
+  const usable = data.filter(s => s && Number.isFinite(s.startTime) && Array.isArray(s.sets) && s.sets.every(x => x && typeof x === 'object'));
+  const known = new Set(history.map(s => s.startTime));
+  const added = usable.filter(s => !known.has(s.startTime) && known.add(s.startTime));
+  if (added.length > 0) {
+    history = [...history, ...added].sort((a, b) => a.startTime - b.startTime);
+    saveHistory();
+  }
+  const already = usable.length - added.length;
+  const unreadable = data.length - usable.length;
+  return [
+    `Added ${plural(added.length, 'session')}.`,
+    already > 0 ? `${already} already here ${already === 1 ? 'was' : 'were'} left as ${already === 1 ? 'it is' : 'they are'}.` : '',
+    unreadable > 0 ? `${unreadable} couldn't be read and ${unreadable === 1 ? 'was' : 'were'} skipped.` : '',
+  ].filter(Boolean).join(' ');
 }

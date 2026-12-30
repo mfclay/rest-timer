@@ -70,6 +70,7 @@ const MODAL_SUBMIT = {
   'notes-modal': saveNotes,
   'end-modal': endSession,
   'history-modal': saveSessionEdit,
+  'fill-core-modal': () => {}, // a long list: only the button saves it
 };
 
 // What to save when a modal is closed without submitting it
@@ -77,4 +78,5 @@ const MODAL_KEEP_DRAFT = {
   'notes-modal': keepNotesDraft,
   'end-modal': keepEndDraft,
   'history-modal': keepSessionEdit,
+  'fill-core-modal': keepFillDrafts,
 };
