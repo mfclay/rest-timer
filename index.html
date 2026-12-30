@@ -2,7 +2,7 @@
 <!--
   Generated file: do not edit. Change the files in src/, then run: npm run build
   Version: 1.5.0
-  Source hash: 4986685d2a7e07331fe45e8a2f6ce9f9aacf984ee287112bc13e5445bcacbc77
+  Source hash: f11dadda7bf83ae284d7873ef501a3ae517ee9f949830c401ed09ee4b7be75a1
 -->
 <html lang="en">
 <head>
@@ -1419,7 +1419,7 @@
 // Shown in Settings, under Data, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
 const APP_VERSION = '1.5.0';
-const APP_BUILD = '4986685';
+const APP_BUILD = 'f11dadd';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
@@ -2988,8 +2988,13 @@ const HISTORY_ACTIONS = {
   });
   main.addEventListener('pointermove', trackHistoryTip);
   main.addEventListener('pointerleave', hideHistoryTip);
-  // Scrolling by hand lets the calendar follow the list again after a jump
-  ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach(type => main.addEventListener(type, () => { jumpedTo = null; }, { passive: true }));
+  // Scrolling by hand lets the calendar follow the list again after a jump. It's updated here
+  // because at the end of the list there's nothing left to scroll, so no scroll event comes.
+  ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach(type => main.addEventListener(type, () => {
+    if (jumpedTo === null) return;
+    jumpedTo = null;
+    syncCalendar();
+  }, { passive: true }));
   main.addEventListener('scroll', () => { hideHistoryTip(); syncCalendar(); }, { passive: true });
   let width = window.innerWidth;
   window.addEventListener('resize', () => {

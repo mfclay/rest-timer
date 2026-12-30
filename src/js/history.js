@@ -355,8 +355,13 @@ const HISTORY_ACTIONS = {
   });
   main.addEventListener('pointermove', trackHistoryTip);
   main.addEventListener('pointerleave', hideHistoryTip);
-  // Scrolling by hand lets the calendar follow the list again after a jump
-  ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach(type => main.addEventListener(type, () => { jumpedTo = null; }, { passive: true }));
+  // Scrolling by hand lets the calendar follow the list again after a jump. It's updated here
+  // because at the end of the list there's nothing left to scroll, so no scroll event comes.
+  ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach(type => main.addEventListener(type, () => {
+    if (jumpedTo === null) return;
+    jumpedTo = null;
+    syncCalendar();
+  }, { passive: true }));
   main.addEventListener('scroll', () => { hideHistoryTip(); syncCalendar(); }, { passive: true });
   let width = window.innerWidth;
   window.addEventListener('resize', () => {

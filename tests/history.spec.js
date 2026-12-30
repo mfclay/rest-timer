@@ -182,8 +182,14 @@ test('the calendar follows the list, and a day goes to its session', async ({ ap
   await expect(app.page.locator('.session-card', { hasText: '10-20' })).toBeInViewport();
   await expect(app.page.locator('#history-side .cal-day.current')).toHaveText('20');
   await expect(app.page.getByRole('button', { name: 'Earlier' })).toBeDisabled();
+  // The jump ends at the bottom of the list. From there, scrolling by hand moves nothing, but
+  // the calendar still goes back to following the list.
+  await expect.poll(() => app.page.evaluate(() => {
+    const main = document.getElementById('history-main');
+    return main.scrollHeight - main.clientHeight - main.scrollTop;
+  })).toBeLessThanOrEqual(1);
   await app.page.locator('#history-main').hover();
-  await app.page.mouse.wheel(0, 2000); // by hand, it follows the list again
+  await app.page.mouse.wheel(0, 2000);
   await expect(app.page.locator('#history-side .cal-day.current')).toHaveText('8');
 });
 
