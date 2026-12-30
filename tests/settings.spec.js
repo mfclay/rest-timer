@@ -66,6 +66,14 @@ test.describe('on a phone', () => {
     }
   });
 
+  test('sound, export and the version come before the exercise list', async ({ app }) => {
+    await app.open();
+    await app.page.evaluate(() => openSettings());
+    await expect(app.page.locator('#sound-toggle')).toBeInViewport({ ratio: 1 });
+    await expect(app.page.getByRole('button', { name: 'Export JSON' })).toBeInViewport({ ratio: 1 });
+    await expect(app.page.locator('#app-version')).toBeInViewport({ ratio: 1 });
+  });
+
   test('picking an exercise, then a weight, moves to the next tab', async ({ app }) => {
     await app.open();
     await app.page.locator('#exercise-grid .chunk').nth(1).click();

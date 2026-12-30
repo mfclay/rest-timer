@@ -33,6 +33,7 @@
 
   .app {
     height: 100vh;
+    height: 100dvh;  /* leaves out a phone browser's bars, where supported */
     display: flex;
     flex-direction: column;
     padding: 28px 40px;
@@ -115,7 +116,7 @@
     flex: 1;
     display: grid;
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr min(420px, 55vh);
+    grid-template-rows: minmax(0, 1fr) auto;  /* the panel takes what it needs, the stage gets the rest */
     grid-template-areas:
       "stage"
       "panel";
@@ -129,7 +130,7 @@
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 20px;
+    gap: clamp(8px, 2vh, 20px);
     overflow: hidden;
     padding-bottom: 8px;
   }
@@ -142,7 +143,7 @@
     position: absolute;
     left: 0;
     bottom: 12px;
-    width: 220px;
+    width: 260px;
     max-width: 22%;
     display: flex;
     flex-direction: column;
@@ -173,7 +174,7 @@
 
   .timer {
     font-family: 'JetBrains Mono', monospace;
-    font-size: clamp(96px, 14vw, 180px);
+    font-size: clamp(56px, min(14vw, 19vh), 180px);  /* also shrinks on short screens */
     font-weight: 300;
     line-height: 0.95;
     letter-spacing: -6px;
@@ -280,7 +281,7 @@
     .zone-grid { min-height: 180px; gap: 8px; }
     .chunk { font-size: 15px; padding: 14px 10px; min-height: 56px; }
     .primary-btn { padding: 14px 36px; font-size: 15px; }
-    .timer { font-size: clamp(72px, 12vw, 140px); letter-spacing: -4px; }
+    .timer { font-size: clamp(56px, min(12vw, 19vh), 140px); letter-spacing: -4px; }
   }
   @media (max-width: 819px) {
     .app { padding: 18px 16px; }
@@ -288,7 +289,7 @@
     .zone-grid { min-height: 160px; }
     .chunk { font-size: 14px; padding: 12px 8px; min-height: 50px; }
     .primary-btn { padding: 12px 24px; font-size: 14px; }
-    .timer { padding: 4px 16px; font-size: clamp(56px, 14vw, 96px); letter-spacing: -3px; }
+    .timer { padding: 4px 16px; font-size: clamp(56px, min(14vw, 19vh), 96px); letter-spacing: -3px; }
     .header { padding-bottom: 12px; }
     .header-btn { padding: 8px 10px; font-size: 13px; }
     .header-left { gap: 10px; font-size: 13px; }
@@ -440,11 +441,14 @@
   }
   .modal-title { font-size: 22px; font-weight: 500; }
   .modal-close {
-    color: var(--text-dim);
-    font-size: 13px;
-    font-family: 'JetBrains Mono', monospace;
-    letter-spacing: 1px;
+    width: 40px;
+    height: 40px;
+    margin: -8px -12px -8px 0;
+    border-radius: var(--radius);
+    color: var(--text-muted);
+    font-size: 16px;
   }
+  .modal-close:hover { background: var(--bg-card-hover); color: var(--text); }
   .modal-section { margin-bottom: 24px; }
   .modal-section-label {
     font-family: 'JetBrains Mono', monospace;
@@ -718,7 +722,7 @@
   /* inset shadow rather than a border so the day cell doesn't shift when selected */
   .cal-day.selected { box-shadow: inset 0 0 0 1px var(--blue); }
 
-  .detail-back, .detail-edit {
+  .detail-back, .detail-edit, .detail-delete {
     background: var(--bg-card);
     color: var(--text-muted);
     padding: 5px 10px;
@@ -727,6 +731,9 @@
     flex-shrink: 0;
   }
   .detail-back:hover, .detail-edit:hover { background: var(--bg-card-hover); color: var(--text); }
+  .detail-actions { display: flex; justify-content: space-between; margin-top: 14px; }
+  .detail-delete { background: none; color: var(--red); }
+  .detail-delete:hover { background: rgba(225,90,90,0.15); }
   .list-head {
     display: flex;
     align-items: center;
@@ -785,19 +792,26 @@
   }
 
   /* Core workout */
-  .core-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .core-chip {
+  .core-add { position: relative; }
+  .core-add .add-btn { position: absolute; right: 6px; top: 6px; bottom: 6px; padding: 0 14px; }
+  .core-add input:placeholder-shown + .add-btn { display: none; }
+  .core-add input:not(:placeholder-shown) { padding-right: 72px; }
+  .core-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .core-pills:empty { display: none; }
+  .core-pill {
     background: var(--bg-card);
+    border: 1px solid transparent;
     color: var(--text-muted);
-    padding: 8px 12px;
-    border-radius: 6px;
+    padding: 9px 12px;
+    border-radius: 8px;
     font-size: 13px;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .core-chip:hover { background: var(--bg-card-hover); color: var(--text); }
+  .core-pill:hover { background: var(--bg-card-hover); color: var(--text); }
+  .core-pill[aria-pressed="true"] { background: var(--selected); border-color: var(--selected-border); color: var(--text); }
   .core-line { color: var(--text-muted); font-size: 12px; margin-top: 6px; overflow-wrap: anywhere; }
   .detail-groups + .core-line { margin-top: 14px; font-size: 13px; }
   .core-tag {
@@ -811,7 +825,6 @@
     text-transform: uppercase;
     color: var(--text);
   }
-  .detail-edit { margin-top: 14px; }
   .detail-form { margin-top: 18px; }
   /* A dot under the date, so it reads alongside the worked tint and the today border */
   .cal-day.core { position: relative; }
@@ -824,7 +837,7 @@
     height: 4px;
     margin-left: -2px;
     border-radius: 50%;
-    background: var(--text);
+    background: var(--green);
   }
 
   /* Autocomplete */
@@ -903,6 +916,7 @@
     text-overflow: ellipsis;
     color: var(--text-dim);
   }
+  .session-rail-item .rail-load { margin-left: auto; flex-shrink: 0; color: var(--text-dim); }
   .session-rail-item .rail-rest {
     color: var(--text-faint);
     font-size: 10px;
@@ -910,59 +924,37 @@
   }
   .session-rail-item:hover .num,
   .session-rail-item:hover .rail-main,
+  .session-rail-item:hover .rail-load,
   .session-rail-item:hover .rail-rest { color: var(--text); }
   .session-rail-item.recent {
     color: var(--text);
     border-color: var(--border-strong);
   }
-  .session-rail-item.recent .rail-main { color: var(--text); }
+  .session-rail-item.recent .rail-main,
+  .session-rail-item.recent .rail-load { color: var(--text); }
 
   /* Compact mode: drop the rest line, narrower rail */
   @media (max-width: 1099px) {
     .session-rail {
       width: 180px;
     }
-    .session-rail-item .rail-rest { display: none; }
+    .session-rail-item .rail-rest,
+    .session-rail-item .num { display: none; }  /* leaves room for the exercise and reps */
   }
 
-  /* Minimal mode: show only the SET N badge; hover expands to full card */
+  /* No room beside the timer: one line above it, with only the last set */
   @media (max-width: 819px) {
     .session-rail {
+      position: static;
+      order: -1;
       width: auto;
-      max-width: none;
-      align-items: flex-start; /* cards size to content, not stretched */
+      max-width: 100%;
     }
-    .session-rail-item {
-      padding: 6px 10px;
-      gap: 0;
-    }
-    .session-rail-item .num {
-      font-size: 11px;
-      margin: 0;
-    }
-    .session-rail-item .rail-main,
-    .session-rail-item .rail-rest {
-      display: none;
-    }
-  }
-
-  /* Minimal mode hover expand — only on devices with a real pointer (not touch) */
-  @media (max-width: 819px) and (hover: hover) {
-    .session-rail-item:hover {
-      padding: 8px 12px;
-      gap: 3px;
-      transform: translateX(2px);
-      max-width: 220px;
-    }
-    .session-rail-item:hover .rail-main {
-      display: block;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .session-rail-item:hover .rail-rest {
-      display: block;
-    }
+    .session-rail-item { background: none; padding: 6px 12px; }
+    .session-rail-item:not(.recent) { display: none; }
+    .session-rail-item .num { display: inline; font-size: 11px; color: var(--text-dim); }
+    .session-rail-item.recent .rail-main,
+    .session-rail-item.recent .rail-load { color: var(--text-muted); }
   }
 
   /* Paused state */
@@ -1019,7 +1011,7 @@
   .footer-btn.danger:hover { color: var(--red); border-color: rgba(225,90,90,0.3); }
   .footer-btn.active { color: var(--amber); border-color: rgba(242,184,75,0.3); background: rgba(242,184,75,0.08); }
 
-  /* Config tab bar — hidden by default, shown at ≤499px */
+  /* Config tab bar — hidden by default, shown at ≤599px */
   .config-tab-bar {
     display: none;
     margin-bottom: 12px;
@@ -1040,7 +1032,7 @@
   }
   .config-tab-btn.active { color: var(--text); border-bottom-color: var(--text); }
 
-  /* Phone layout (≤499px) */
+  /* Phone layout (≤599px) */
   @media (max-width: 599px) {
     /* Header: icon-only buttons, hide elapsed */
     .btn-label { display: none; }
@@ -1073,8 +1065,24 @@
     .detail-groups { max-height: 50vh; }
 
     /* Zone grid: let rows size to content, bigger touch targets */
-    .zone-grid { grid-template-rows: repeat(3, auto) !important; min-height: auto !important; }
+    .zone-grid { grid-template-rows: repeat(3, auto) !important; min-height: 196px !important; }
     .chunk { min-height: 60px !important; font-size: 16px !important; padding: 14px 12px !important; }
     .chunk.custom { font-size: 14px !important; }
     .chunk-pager { min-height: 60px !important; }
+  }
+
+  /* Short viewports: give the timer and its button the room */
+  @media (max-height: 850px) {
+    .app { padding-top: 16px; padding-bottom: 12px; }
+    .header { height: 56px; padding-bottom: 8px; }
+    .bottom-panel { padding-top: 14px; margin-top: 4px; }
+    .zone-grid { min-height: 180px; }
+    .chunk { min-height: 54px; padding: 12px; }
+    .session-rail-item .rail-rest { display: none; }
+  }
+  /* Too short for everything, like a phone on its side: scroll instead of cutting it off */
+  @media (max-height: 520px) {
+    html, body { overflow-y: auto; }
+    .app { height: auto; min-height: 100%; }
+    .main { grid-template-rows: minmax(min-content, 1fr) auto; }
   }

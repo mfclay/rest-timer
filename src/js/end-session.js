@@ -9,7 +9,7 @@ function confirmEndSession() {
 function keepEndDraft() {
   STATE.sessionName = document.getElementById('end-name').value.trim();
   STATE.sessionNotes = document.getElementById('end-notes').value;
-  STATE.sessionCore = document.getElementById('end-core').value;
+  STATE.sessionCore = coreFieldValue('end-core');
   document.getElementById('session-name-input').value = STATE.sessionName;
   saveLiveSession();
 }
@@ -17,7 +17,7 @@ function endSession() {
   if (!inSession()) return;
   STATE.sessionName = document.getElementById('end-name').value.trim() || 'Untitled';
   STATE.sessionNotes = document.getElementById('end-notes').value;
-  STATE.sessionCore = document.getElementById('end-core').value;
+  STATE.sessionCore = coreFieldValue('end-core');
   // If currently lifting, log that set first
   if (STATE.mode === MODE.LIFTING) logCurrentSet();
   else closeRest();

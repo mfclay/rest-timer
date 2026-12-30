@@ -3,6 +3,8 @@ import { test, expect, session, PHONE } from './app.js';
 const withCore = (start, note, extra = {}) => session(start, { core: { note }, ...extra });
 const openHistory = (app) => app.page.getByRole('button', { name: 'History', exact: true }).click();
 const endDialog = (app) => app.page.locator('#end-modal');
+const pill = (app, name) => app.page.locator('.modal-backdrop.show').getByRole('button', { name, exact: true });
+const done = (app) => app.page.locator('.modal-backdrop.show .core-pill[aria-pressed="true"]');
 
 test('core entered when ending a session is saved and shown everywhere in History', async ({ app }) => {
   await app.open();
@@ -32,18 +34,47 @@ test('a session without core has no core field, tag or mark', async ({ app }) =>
   await expect(app.page.locator('.month-stats')).toContainText('0 / 1with core');
 });
 
-test('recent entries are offered newest first, without repeats, and fill in one tap', async ({ app }) => {
+test('past exercises are offered one by one, newest first, without repeats', async ({ app }) => {
   await app.open({ store: { 'rt-history': [
-    withCore('2026-12-10T09:00:00', 'oldest'), withCore('2026-12-20T09:00:00', 'Plank 2×45s'),
-    withCore('2026-12-18T09:00:00', 'plank 2×45s'), withCore('2026-12-16T09:00:00', 'hollow "hold" 3×20'),
-    withCore('2026-12-14T09:00:00', 'crunches'), withCore('2026-12-12T09:00:00', 'leg raises'), session('2026-12-22T09:00:00'),
+    withCore('2026-12-10T09:00:00', 'g, h, too old'), withCore('2026-12-20T09:00:00', 'dead bugs 3×12, Plank 2×45s'),
+    withCore('2026-12-18T09:00:00', 'plank 2×45s, hollow "hold" 3×20'), withCore('2026-12-14T09:00:00', 'd, e, f'),
+    session('2026-12-22T09:00:00'),
   ] } });
   await app.press('Space');
   await app.openEnd();
-  const chips = endDialog(app).locator('.core-chip');
-  await expect(chips).toHaveText(['Plank 2×45s', 'hollow "hold" 3×20', 'crunches', 'leg raises']);
-  await chips.nth(1).click();
-  await expect(app.page.locator('#end-core')).toHaveValue('hollow "hold" 3×20');
+  await expect(endDialog(app).locator('.core-pill')).toHaveText(['dead bugs 3×12', 'Plank 2×45s', 'hollow "hold" 3×20', 'd', 'e', 'f', 'g', 'h']);
+  await expect(done(app)).toHaveCount(0);
+});
+
+test('tapping pills highlights them in place and leaves the box empty', async ({ app }) => {
+  await app.open({ store: { 'rt-history': [withCore('2026-12-20T09:00:00', 'dead bugs 3×12, plank 2×45s, leg raises')] } });
+  await app.press('Space');
+  await app.openEnd();
+  for (const name of ['leg raises', 'dead bugs 3×12', 'plank 2×45s', 'plank 2×45s']) await pill(app, name).click();
+  await expect(endDialog(app).locator('.core-pill')).toHaveText(['dead bugs 3×12', 'plank 2×45s', 'leg raises']);
+  await expect(done(app)).toHaveText(['dead bugs 3×12', 'leg raises']);
+  await expect(app.page.locator('#end-core')).toHaveValue('');
+  await endDialog(app).getByRole('button', { name: 'End session' }).click();
+  expect((await app.stored('rt-history'))[1].core).toEqual({ note: 'dead bugs 3×12, leg raises' });
+});
+
+test('a new exercise becomes a highlighted pill ahead of the others', async ({ app }) => {
+  await app.open({ store: { 'rt-history': [withCore('2026-12-20T09:00:00', 'dead bugs, plank')] } });
+  await app.press('Space');
+  await app.openEnd();
+  const box = app.page.locator('#end-core');
+  await box.fill('side plank 2×30s');
+  await box.press('Enter');
+  await expect(box).toHaveValue('');
+  await expect(box).toBeFocused();
+  await box.fill(' PLANK , crunches,'); // one it already has, and two at once
+  await pill(app, 'Add').click();
+  await expect(endDialog(app).locator('.core-pill')).toHaveText(['PLANK', 'crunches', 'side plank 2×30s', 'dead bugs']);
+  await expect(done(app)).toHaveText(['PLANK', 'crunches', 'side plank 2×30s']);
+  await expect(pill(app, 'Add')).toBeHidden();
+  await box.fill('typed, not added'); // still counts
+  await endDialog(app).getByRole('button', { name: 'End session' }).click();
+  expect((await app.stored('rt-history'))[1].core.note).toBe('PLANK, crunches, side plank 2×30s, typed, not added');
 });
 
 test('core entered in Notes mid-session survives a reload and appears when ending', async ({ app }) => {
@@ -57,16 +88,17 @@ test('core entered in Notes mid-session survives a reload and appears when endin
   await expect(app.page.locator('.session-card.active .core-line')).toContainText('plank');
   await app.press('Escape');
   await app.openEnd();
-  await expect(app.page.locator('#end-core')).toHaveValue('plank');
-  await app.page.fill('#end-core', 'plank 2×45s');
+  await expect(done(app)).toHaveText(['plank']);
+  await app.page.fill('#end-core', 'crunches');
   await endDialog(app).getByRole('button', { name: 'Cancel' }).click();
   await app.openNotes();
-  await expect(app.page.locator('#notes-core')).toHaveValue('plank 2×45s');
+  await expect(done(app)).toHaveText(['plank', 'crunches']);
   await app.press('Escape');
   await app.end();
   await app.press('Space');
   await app.openNotes();
-  await expect(app.page.locator('#notes-core')).toHaveValue(''); // not carried into the next session
+  await expect(pill(app, 'plank')).toBeVisible(); // offered, but not carried into the next session
+  await expect(done(app)).toHaveCount(0);
 });
 
 test('a session left open for hours keeps its core when saved', async ({ app }) => {
@@ -81,7 +113,7 @@ test('a session left open for hours keeps its core when saved', async ({ app }) 
   expect(await app.stored('rt-history')).toMatchObject([{ core: { note: 'plank' } }]);
 });
 
-test('Enter in the core field moves to notes instead of ending the session', async ({ app }) => {
+test('Enter in an empty core field moves to notes instead of ending the session', async ({ app }) => {
   await app.open();
   await app.press('Space');
   await app.openEnd();
@@ -105,15 +137,15 @@ test.describe('editing a finished session', () => {
   test('adds core to one session and leaves everything else alone', async ({ app }) => {
     await open(app, 'Legs');
     await expect(app.page.locator('#edit-notes')).toHaveValue('heavy');
-    await app.page.locator('#history-modal .core-chip').click();
+    await pill(app, 'plank').click();
     await app.page.locator('#history-modal').getByRole('button', { name: 'Save' }).click();
     await expect(app.page.locator('.core-line')).toContainText('plank');
     expect(await app.stored('rt-history')).toEqual([{ ...history[0], core: { note: 'plank' } }, history[1]]);
   });
 
-  test('clearing the line removes core', async ({ app }) => {
+  test('turning off the last pill removes core', async ({ app }) => {
     await open(app, 'Push');
-    await app.page.fill('#edit-core', '');
+    await pill(app, 'plank').click();
     await app.page.locator('#history-modal').getByRole('button', { name: 'Save' }).click();
     expect((await app.stored('rt-history'))[1]).not.toHaveProperty('core');
   });
@@ -131,7 +163,7 @@ test.describe('editing a finished session', () => {
     await app.page.locator('.detail-edit').click();
     await app.page.fill('#edit-notes', 'kept by Esc');
     await app.press('Escape');
-    expect((await app.stored('rt-history'))[1]).toMatchObject({ notes: 'kept by Esc', core: { note: 'kept by back' } });
+    expect((await app.stored('rt-history'))[1]).toMatchObject({ notes: 'kept by Esc', core: { note: 'plank, kept by back' } });
   });
 });
 
@@ -156,7 +188,7 @@ test('markup in a core note is shown as text', async ({ app }) => {
   await expect(app.page.locator('.session-card .core-line')).toContainText(note);
   await app.page.locator('.session-card').click();
   await app.page.locator('.detail-edit').click();
-  await expect(app.page.locator('#edit-core')).toHaveValue(note);
+  await expect(done(app)).toHaveText([note]);
   await expect(app.page.locator('#history-modal img')).toHaveCount(0);
 });
 

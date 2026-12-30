@@ -66,7 +66,7 @@ The session itself is committed to history when the user ends it (red "End sessi
 └─────────────────────────────────────────────────────┘
 ```
 
-- The **session rail** on the left is an overlay (absolute-positioned inside `.stage`) of recent sets — last 5 — fading older cards toward the top. Click a card to edit that set in a modal.
+- The **session rail** on the left is an overlay (absolute-positioned inside `.stage`) of recent sets — last 5 — fading older cards toward the top. Click a card to edit that set in a modal. Below 820px there's no room beside the timer, so only the last set shows, as one line above it.
 - The **bottom panel** with three zones (Exercise / Weight / Reps) is always visible regardless of mode. You can pre-tweak the next set's params during rest, or adjust the current set's params during lifting.
 - The **stage** holds the state label, big timer, meta line (target + last rest), and the primary action button.
 
@@ -79,15 +79,13 @@ There's a low-opacity **footer** below the bottom panel for Pause / Discard set,
 | Width | Config layout | Rail behavior | Other |
 |---|---|---|---|
 | ≥ 1100px | 3-column (1.4fr / 1fr / 1fr) | Full cards (set num + main + rest) | Default sizing |
-| 820–1099px | 3-column (1fr / 1fr / 1fr) | Compact cards (drop rest line), narrower rail | App padding, config gap, timer tighten |
-| 600–819px | 3-column (1fr / 1fr / 1fr) | Minimal: `SET N` badge, **hover expands** (pointer devices only) | Header compresses further, timer caps at 96px |
-| ≤ 599px | **Tabbed** (Exercise / Weight / Reps — one at a time) | Minimal: `SET N` badge, tap directly opens edit | Icon-only header buttons, kbd hints hidden, bigger touch targets |
+| 820–1099px | 3-column (1fr / 1fr / 1fr) | Compact cards (exercise, weight and reps only), narrower rail | App padding, config gap, timer tighten |
+| 600–819px | 3-column (1fr / 1fr / 1fr) | Last set only, as a line above the timer | Header compresses further, timer caps at 96px |
+| ≤ 599px | **Tabbed** (Exercise / Weight / Reps — one at a time) | Last set only, as a line above the timer | Icon-only header buttons, kbd hints hidden, bigger touch targets |
 
-Panel height is `min(420px, 55vh)` so on shorter viewports the timer doesn't get squeezed.
+The bottom panel takes the height it needs and the stage gets the rest. The timer is sized by width and height, and below 850px tall the spacing tightens, so the label, timer and button always fit. Below 520px tall (a phone on its side) the page scrolls. The footer keeps its space while hidden so the timer doesn't move when a session starts. `tests/layout.spec.js` checks all of this at common sizes.
 
 **Phone config tabs (≤599px)**: The three config zones become a tab bar. Selecting an exercise auto-advances to the Weight tab; selecting a weight auto-advances to Reps. Tab state is tracked in `STATE.configTab`. On wider viewports the tab bar is `display: none` and all three zones show simultaneously.
-
-**Rail expand on touch**: The hover-expand behavior for minimal-mode rail cards is gated with `@media (hover: hover)` so it only fires on devices with a real pointer. On touch, tap goes directly to the edit modal.
 
 ---
 
@@ -114,7 +112,7 @@ Three keys:
 History viewing happens in the History modal, which has two screens:
 
 1. **List** — calendar on the left (worked days are tinted; click one to open that day), recent sessions on the right (click a card to open it). Clicking a day with several sessions filters the list to that day instead of jumping straight in; clicking a day with exactly one opens it directly. On phones (≤599px) the two stack vertically — side by side clips the cards.
-2. **Detail** — one session's sets, grouped by exercise in the order each was first performed, with per-exercise set count and volume, each set's `weight × reps` and the rest that followed it, then the core line, session notes and totals. Core and notes can be edited on finished sessions; sets can't. "← Back" returns to the list.
+2. **Detail** — one session's sets, grouped by exercise in the order each was first performed, with per-exercise set count and volume, each set's `weight × reps` and the rest that followed it, then the core line, session notes and totals. Core and notes can be edited on finished sessions; sets can't. A finished session can also be deleted. "← Back" returns to the list.
 
 The in-progress session appears in both screens (as `IN PROGRESS`) and drills in the same way, so you can review what you've done mid-workout.
 
@@ -123,9 +121,13 @@ The in-progress session appears in both screens (as `IN PROGRESS`) and drills in
 ## Core workout
 
 Core is usually done between sets of something else, so nothing about it is on the main screen.
-It's one line of free text in the End session and Notes dialogs, which share the same draft.
-Filled in means core was done; reps stay inside the text and aren't parsed. Chips offer the latest
-4 different entries.
+The Core field is in the End session and Notes dialogs, which share the same draft, and when editing
+a finished session. It has a box for adding an exercise, then a pill for each of the latest 8
+different ones. Highlighted pills are what was done; none highlighted means no core. Something typed
+but not added still counts when the dialog closes.
+
+It's saved as one line of text with commas between exercises, so a comma can't be part of a name.
+Reps stay inside the text and aren't parsed.
 
 In History it shows as a tag on the session card, a line in the detail view, a dot on the calendar
 day, and "with core" in the month's totals. CSV has a `session_core` column.
@@ -150,7 +152,7 @@ src/js/                plain scripts that share one scope, joined in this order:
   live-session.js      restoring a session after a reload, keeping two tabs in step
   config.js            choosing exercise, weight and reps
   modals.js            opening and closing dialogs, Settings, Notes
-  core.js              the Core line: reading, saving, recent-entry chips
+  core.js              the Core field: its pills, and reading and saving them
   history.js           calendar, session list, session detail
   end-session.js       End session dialog, session-name suggestions
   export-import.js     CSV and JSON
@@ -202,7 +204,6 @@ Frequencies are hardcoded in `chimeTarget()` and `chimeOver()`.
 - **One file ships, many files are edited.** `index.html` still opens with a double-click and is hosted as is. The build only joins files: no bundler, no transpiling.
 - **No framework**. Vanilla JS, direct DOM manipulation through `render()` calls. State changes call `render()`, which re-renders the four chunks (state, config, header, rail).
 - **The bottom panel never swaps content based on mode** — this was an explicit fix from an earlier iteration. The session rail overlay replaced the old "recent sets" panel during lifting, so config can stay put.
-- **Rail cards in minimal mode reveal full content on hover** (pointer devices), then click opens edit. On touch devices the expand is skipped — tap goes straight to edit. Don't conflate these into one interaction.
 - **Color tokens** in `:root` (e.g., `--selected: #2b3247`, `--green`, `--amber`, `--red`, `--blue`). The selected button color is intentionally muted vs. the bright `--blue` used for input focus rings.
 
 ---

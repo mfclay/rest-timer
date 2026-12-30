@@ -111,7 +111,7 @@ function openNotes() {
 }
 function keepNotesDraft() {
   STATE.sessionNotes = document.getElementById('notes-textarea').value;
-  STATE.sessionCore = document.getElementById('notes-core').value;
+  STATE.sessionCore = coreFieldValue('notes-core');
   saveLiveSession();
 }
 function saveNotes() {

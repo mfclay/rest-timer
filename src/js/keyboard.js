@@ -24,6 +24,8 @@ document.addEventListener('keydown', (e) => {
     const nextField = document.activeElement.dataset.enterTo;
     if (nextField && !isCmdEnter) {
       e.preventDefault();
+      // The Core box adds what's typed first; Enter again, when it's empty, moves on
+      if (document.activeElement.closest('.core-add') && addCoreItems(document.activeElement.id)) return;
       document.getElementById(nextField).focus();
       return;
     }

@@ -143,10 +143,13 @@ function beginSession() {
   STATE.sessionStart = Date.now();
   STATE.currentSetNumber = 1;
   STATE.setsThisSession = [];
-  const firstEx = Object.keys(SETTINGS.targets)[0];
-  STATE.currentExercise = firstEx;
-  STATE.currentWeight = SETTINGS.quickWeights[firstEx]?.[0] ?? null;
-  STATE.currentReps = SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] ?? null);
+  // Keep whatever was picked before starting, and fill in the rest
+  if (!(STATE.currentExercise in SETTINGS.targets)) {
+    STATE.currentExercise = Object.keys(SETTINGS.targets)[0];
+    STATE.currentWeight = null;
+  }
+  STATE.currentWeight ??= SETTINGS.quickWeights[STATE.currentExercise]?.[0] ?? null;
+  STATE.currentReps ??= SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] ?? null);
   transition(MODE.LIFTING);
   startTimer();
   startElapsed();

@@ -2,7 +2,7 @@
 <!--
   Generated file: do not edit. Change the files in src/, then run: npm run build
   Version: 1.4.0
-  Source hash: f094767aae26cbc952a073a08f0a33b4c0b9ea68b56d68a239ae9f7115cbf9e2
+  Source hash: 4f73d0d77f5cbdc61b61fd7e2e8ce5dd02a281c592577a19085b2018b884da7e
 -->
 <html lang="en">
 <head>
@@ -49,6 +49,7 @@
 
   .app {
     height: 100vh;
+    height: 100dvh;  /* leaves out a phone browser's bars, where supported */
     display: flex;
     flex-direction: column;
     padding: 28px 40px;
@@ -131,7 +132,7 @@
     flex: 1;
     display: grid;
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr min(420px, 55vh);
+    grid-template-rows: minmax(0, 1fr) auto;  /* the panel takes what it needs, the stage gets the rest */
     grid-template-areas:
       "stage"
       "panel";
@@ -145,7 +146,7 @@
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 20px;
+    gap: clamp(8px, 2vh, 20px);
     overflow: hidden;
     padding-bottom: 8px;
   }
@@ -158,7 +159,7 @@
     position: absolute;
     left: 0;
     bottom: 12px;
-    width: 220px;
+    width: 260px;
     max-width: 22%;
     display: flex;
     flex-direction: column;
@@ -189,7 +190,7 @@
 
   .timer {
     font-family: 'JetBrains Mono', monospace;
-    font-size: clamp(96px, 14vw, 180px);
+    font-size: clamp(56px, min(14vw, 19vh), 180px);  /* also shrinks on short screens */
     font-weight: 300;
     line-height: 0.95;
     letter-spacing: -6px;
@@ -296,7 +297,7 @@
     .zone-grid { min-height: 180px; gap: 8px; }
     .chunk { font-size: 15px; padding: 14px 10px; min-height: 56px; }
     .primary-btn { padding: 14px 36px; font-size: 15px; }
-    .timer { font-size: clamp(72px, 12vw, 140px); letter-spacing: -4px; }
+    .timer { font-size: clamp(56px, min(12vw, 19vh), 140px); letter-spacing: -4px; }
   }
   @media (max-width: 819px) {
     .app { padding: 18px 16px; }
@@ -304,7 +305,7 @@
     .zone-grid { min-height: 160px; }
     .chunk { font-size: 14px; padding: 12px 8px; min-height: 50px; }
     .primary-btn { padding: 12px 24px; font-size: 14px; }
-    .timer { padding: 4px 16px; font-size: clamp(56px, 14vw, 96px); letter-spacing: -3px; }
+    .timer { padding: 4px 16px; font-size: clamp(56px, min(14vw, 19vh), 96px); letter-spacing: -3px; }
     .header { padding-bottom: 12px; }
     .header-btn { padding: 8px 10px; font-size: 13px; }
     .header-left { gap: 10px; font-size: 13px; }
@@ -456,11 +457,14 @@
   }
   .modal-title { font-size: 22px; font-weight: 500; }
   .modal-close {
-    color: var(--text-dim);
-    font-size: 13px;
-    font-family: 'JetBrains Mono', monospace;
-    letter-spacing: 1px;
+    width: 40px;
+    height: 40px;
+    margin: -8px -12px -8px 0;
+    border-radius: var(--radius);
+    color: var(--text-muted);
+    font-size: 16px;
   }
+  .modal-close:hover { background: var(--bg-card-hover); color: var(--text); }
   .modal-section { margin-bottom: 24px; }
   .modal-section-label {
     font-family: 'JetBrains Mono', monospace;
@@ -734,7 +738,7 @@
   /* inset shadow rather than a border so the day cell doesn't shift when selected */
   .cal-day.selected { box-shadow: inset 0 0 0 1px var(--blue); }
 
-  .detail-back, .detail-edit {
+  .detail-back, .detail-edit, .detail-delete {
     background: var(--bg-card);
     color: var(--text-muted);
     padding: 5px 10px;
@@ -743,6 +747,9 @@
     flex-shrink: 0;
   }
   .detail-back:hover, .detail-edit:hover { background: var(--bg-card-hover); color: var(--text); }
+  .detail-actions { display: flex; justify-content: space-between; margin-top: 14px; }
+  .detail-delete { background: none; color: var(--red); }
+  .detail-delete:hover { background: rgba(225,90,90,0.15); }
   .list-head {
     display: flex;
     align-items: center;
@@ -801,19 +808,26 @@
   }
 
   /* Core workout */
-  .core-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .core-chip {
+  .core-add { position: relative; }
+  .core-add .add-btn { position: absolute; right: 6px; top: 6px; bottom: 6px; padding: 0 14px; }
+  .core-add input:placeholder-shown + .add-btn { display: none; }
+  .core-add input:not(:placeholder-shown) { padding-right: 72px; }
+  .core-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .core-pills:empty { display: none; }
+  .core-pill {
     background: var(--bg-card);
+    border: 1px solid transparent;
     color: var(--text-muted);
-    padding: 8px 12px;
-    border-radius: 6px;
+    padding: 9px 12px;
+    border-radius: 8px;
     font-size: 13px;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .core-chip:hover { background: var(--bg-card-hover); color: var(--text); }
+  .core-pill:hover { background: var(--bg-card-hover); color: var(--text); }
+  .core-pill[aria-pressed="true"] { background: var(--selected); border-color: var(--selected-border); color: var(--text); }
   .core-line { color: var(--text-muted); font-size: 12px; margin-top: 6px; overflow-wrap: anywhere; }
   .detail-groups + .core-line { margin-top: 14px; font-size: 13px; }
   .core-tag {
@@ -827,7 +841,6 @@
     text-transform: uppercase;
     color: var(--text);
   }
-  .detail-edit { margin-top: 14px; }
   .detail-form { margin-top: 18px; }
   /* A dot under the date, so it reads alongside the worked tint and the today border */
   .cal-day.core { position: relative; }
@@ -840,7 +853,7 @@
     height: 4px;
     margin-left: -2px;
     border-radius: 50%;
-    background: var(--text);
+    background: var(--green);
   }
 
   /* Autocomplete */
@@ -919,6 +932,7 @@
     text-overflow: ellipsis;
     color: var(--text-dim);
   }
+  .session-rail-item .rail-load { margin-left: auto; flex-shrink: 0; color: var(--text-dim); }
   .session-rail-item .rail-rest {
     color: var(--text-faint);
     font-size: 10px;
@@ -926,59 +940,37 @@
   }
   .session-rail-item:hover .num,
   .session-rail-item:hover .rail-main,
+  .session-rail-item:hover .rail-load,
   .session-rail-item:hover .rail-rest { color: var(--text); }
   .session-rail-item.recent {
     color: var(--text);
     border-color: var(--border-strong);
   }
-  .session-rail-item.recent .rail-main { color: var(--text); }
+  .session-rail-item.recent .rail-main,
+  .session-rail-item.recent .rail-load { color: var(--text); }
 
   /* Compact mode: drop the rest line, narrower rail */
   @media (max-width: 1099px) {
     .session-rail {
       width: 180px;
     }
-    .session-rail-item .rail-rest { display: none; }
+    .session-rail-item .rail-rest,
+    .session-rail-item .num { display: none; }  /* leaves room for the exercise and reps */
   }
 
-  /* Minimal mode: show only the SET N badge; hover expands to full card */
+  /* No room beside the timer: one line above it, with only the last set */
   @media (max-width: 819px) {
     .session-rail {
+      position: static;
+      order: -1;
       width: auto;
-      max-width: none;
-      align-items: flex-start; /* cards size to content, not stretched */
+      max-width: 100%;
     }
-    .session-rail-item {
-      padding: 6px 10px;
-      gap: 0;
-    }
-    .session-rail-item .num {
-      font-size: 11px;
-      margin: 0;
-    }
-    .session-rail-item .rail-main,
-    .session-rail-item .rail-rest {
-      display: none;
-    }
-  }
-
-  /* Minimal mode hover expand — only on devices with a real pointer (not touch) */
-  @media (max-width: 819px) and (hover: hover) {
-    .session-rail-item:hover {
-      padding: 8px 12px;
-      gap: 3px;
-      transform: translateX(2px);
-      max-width: 220px;
-    }
-    .session-rail-item:hover .rail-main {
-      display: block;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .session-rail-item:hover .rail-rest {
-      display: block;
-    }
+    .session-rail-item { background: none; padding: 6px 12px; }
+    .session-rail-item:not(.recent) { display: none; }
+    .session-rail-item .num { display: inline; font-size: 11px; color: var(--text-dim); }
+    .session-rail-item.recent .rail-main,
+    .session-rail-item.recent .rail-load { color: var(--text-muted); }
   }
 
   /* Paused state */
@@ -1035,7 +1027,7 @@
   .footer-btn.danger:hover { color: var(--red); border-color: rgba(225,90,90,0.3); }
   .footer-btn.active { color: var(--amber); border-color: rgba(242,184,75,0.3); background: rgba(242,184,75,0.08); }
 
-  /* Config tab bar — hidden by default, shown at ≤499px */
+  /* Config tab bar — hidden by default, shown at ≤599px */
   .config-tab-bar {
     display: none;
     margin-bottom: 12px;
@@ -1056,7 +1048,7 @@
   }
   .config-tab-btn.active { color: var(--text); border-bottom-color: var(--text); }
 
-  /* Phone layout (≤499px) */
+  /* Phone layout (≤599px) */
   @media (max-width: 599px) {
     /* Header: icon-only buttons, hide elapsed */
     .btn-label { display: none; }
@@ -1089,10 +1081,26 @@
     .detail-groups { max-height: 50vh; }
 
     /* Zone grid: let rows size to content, bigger touch targets */
-    .zone-grid { grid-template-rows: repeat(3, auto) !important; min-height: auto !important; }
+    .zone-grid { grid-template-rows: repeat(3, auto) !important; min-height: 196px !important; }
     .chunk { min-height: 60px !important; font-size: 16px !important; padding: 14px 12px !important; }
     .chunk.custom { font-size: 14px !important; }
     .chunk-pager { min-height: 60px !important; }
+  }
+
+  /* Short viewports: give the timer and its button the room */
+  @media (max-height: 850px) {
+    .app { padding-top: 16px; padding-bottom: 12px; }
+    .header { height: 56px; padding-bottom: 8px; }
+    .bottom-panel { padding-top: 14px; margin-top: 4px; }
+    .zone-grid { min-height: 180px; }
+    .chunk { min-height: 54px; padding: 12px; }
+    .session-rail-item .rail-rest { display: none; }
+  }
+  /* Too short for everything, like a phone on its side: scroll instead of cutting it off */
+  @media (max-height: 520px) {
+    html, body { overflow-y: auto; }
+    .app { height: auto; min-height: 100%; }
+    .main { grid-template-rows: minmax(min-content, 1fr) auto; }
   }
 </style>
 </head>
@@ -1171,7 +1179,7 @@
     </div>
 
     <!-- Subtle footer with secondary actions -->
-    <div id="footer" class="footer" style="display:none;">
+    <div id="footer" class="footer" style="visibility:hidden;">
       <button id="pause-btn" class="footer-btn" onclick="togglePause()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
         <span id="pause-label">Pause</span>
@@ -1192,23 +1200,7 @@
   <div class="modal">
     <div class="modal-header">
       <div class="modal-title">Settings</div>
-      <div class="modal-close">ESC</div>
-    </div>
-    <div class="modal-section">
-      <div class="modal-section-label">Rest targets</div>
-      <div class="pref-row">
-        <span>Global override</span>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <input id="global-rest-input" class="target-input" style="width:70px;" onchange="updateGlobalRest(this.value)" />
-          <div id="global-rest-toggle" class="toggle" onclick="toggleGlobalRest()"></div>
-        </div>
-      </div>
-      <div id="targets-list" class="settings-list"></div>
-      <div class="add-row">
-        <input id="new-exercise" placeholder="Exercise name" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();addExercise();}" />
-        <input id="new-target" placeholder="1:00" style="width:80px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addExercise();}" />
-        <button class="add-btn" onclick="addExercise()">Add</button>
-      </div>
+      <button class="modal-close" onclick="dismissModal('settings-modal')" aria-label="Close" title="Close (Esc)">✕</button>
     </div>
     <div class="modal-section">
       <div class="modal-section-label">Preferences</div>
@@ -1242,7 +1234,23 @@
         <button class="modal-btn secondary" style="width:100%; color:var(--red);" onclick="resetSettings()">Reset to defaults</button>
       </div>
     </div>
-    <div id="app-version" style="text-align:center; font-size:12px; color:var(--text-dim);"></div>
+    <div id="app-version" style="margin-bottom:24px; text-align:center; font-size:12px; color:var(--text-dim);"></div>
+    <div class="modal-section">
+      <div class="modal-section-label">Rest targets</div>
+      <div class="pref-row">
+        <span>Global override</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <input id="global-rest-input" class="target-input" style="width:70px;" onchange="updateGlobalRest(this.value)" />
+          <div id="global-rest-toggle" class="toggle" onclick="toggleGlobalRest()"></div>
+        </div>
+      </div>
+      <div id="targets-list" class="settings-list"></div>
+      <div class="add-row">
+        <input id="new-exercise" placeholder="Exercise name" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();addExercise();}" />
+        <input id="new-target" placeholder="1:00" style="width:80px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addExercise();}" />
+        <button class="add-btn" onclick="addExercise()">Add</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1251,7 +1259,7 @@
   <div class="modal" style="max-width: 800px;">
     <div class="modal-header">
       <div class="modal-title">History</div>
-      <div class="modal-close">ESC</div>
+      <button class="modal-close" onclick="dismissModal('history-modal')" aria-label="Close" title="Close (Esc)">✕</button>
     </div>
     <div id="history-content" class="history-grid"></div>
   </div>
@@ -1262,7 +1270,7 @@
   <div class="modal" style="max-width: 480px;">
     <div class="modal-header">
       <div class="modal-title">Session notes</div>
-      <div class="modal-close">ESC</div>
+      <button class="modal-close" onclick="dismissModal('notes-modal')" aria-label="Close" title="Close (Esc)">✕</button>
     </div>
     <div id="notes-core-field" class="modal-section"></div>
     <div class="modal-section-label">Notes</div>
@@ -1314,7 +1322,7 @@
   <div class="modal" style="max-width: 460px;">
     <div class="modal-header">
       <div class="modal-title">Edit set</div>
-      <div class="modal-close">ESC</div>
+      <button class="modal-close" onclick="dismissModal('edit-set-modal')" aria-label="Close" title="Close (Esc)">✕</button>
     </div>
     <div class="modal-section">
       <div class="modal-section-label">Exercise</div>
@@ -1369,10 +1377,10 @@
 </div>
 
 <script>
-// Shown at the bottom of Settings, to tell which version a phone is running. The build
+// Shown in Settings, under Data, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
 const APP_VERSION = '1.4.0';
-const APP_BUILD = 'f094767';
+const APP_BUILD = '4f73d0d';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
@@ -1618,12 +1626,12 @@ function renderHeader() {
     elapsedEl.style.display = 'none';
     setEl.style.display = 'none';
     endBtn.style.display = 'none';
-    footer.style.display = 'none';
+    footer.style.visibility = 'hidden'; // keeps its space, so the timer doesn't move
   } else {
     elapsedEl.style.display = 'inline';
     setEl.style.display = 'inline';
     endBtn.style.display = 'flex';
-    footer.style.display = 'flex';
+    footer.style.visibility = 'visible';
     setEl.textContent = `Set ${STATE.currentSetNumber}`;
   }
 
@@ -1792,16 +1800,12 @@ function renderSessionRail() {
     // Older cards fade upward; newest is fully opaque
     const distanceFromNewest = lastIdx - i;
     const opacity = Math.max(0.35, 1 - distanceFromNewest * 0.18);
-    const main = [
-      s.exercise || '—',
-      s.weight != null ? `${s.weight}` : '—',
-      `× ${s.reps ?? '—'}`,
-    ].join(' · ');
     const realIdx = STATE.setsThisSession.length - recent.length + i;
     return `<div class="session-rail-item ${isLast ? 'recent' : ''}" style="opacity:${opacity.toFixed(2)}" onclick="editSetByIndex(${realIdx})" title="Click to edit">
       <div class="rail-line">
         <span class="num">SET ${s.setNum}</span>
-        <span class="rail-main">${escapeHtml(main)}</span>
+        <span class="rail-main">${escapeHtml(s.exercise || '—')}</span>
+        <span class="rail-load">${escapeHtml(`${s.weight ?? '—'} × ${s.reps ?? '—'}`)}</span>
       </div>
       ${s.restAfter ? `<div class="rail-rest">rest ${fmtTime(s.restAfter)}</div>` : ''}
     </div>`;
@@ -1961,10 +1965,13 @@ function beginSession() {
   STATE.sessionStart = Date.now();
   STATE.currentSetNumber = 1;
   STATE.setsThisSession = [];
-  const firstEx = Object.keys(SETTINGS.targets)[0];
-  STATE.currentExercise = firstEx;
-  STATE.currentWeight = SETTINGS.quickWeights[firstEx]?.[0] ?? null;
-  STATE.currentReps = SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] ?? null);
+  // Keep whatever was picked before starting, and fill in the rest
+  if (!(STATE.currentExercise in SETTINGS.targets)) {
+    STATE.currentExercise = Object.keys(SETTINGS.targets)[0];
+    STATE.currentWeight = null;
+  }
+  STATE.currentWeight ??= SETTINGS.quickWeights[STATE.currentExercise]?.[0] ?? null;
+  STATE.currentReps ??= SETTINGS.quickReps.includes(10) ? 10 : (SETTINGS.quickReps[0] ?? null);
   transition(MODE.LIFTING);
   startTimer();
   startElapsed();
@@ -2305,7 +2312,7 @@ function openNotes() {
 }
 function keepNotesDraft() {
   STATE.sessionNotes = document.getElementById('notes-textarea').value;
-  STATE.sessionCore = document.getElementById('notes-core').value;
+  STATE.sessionCore = coreFieldValue('notes-core');
   saveLiveSession();
 }
 function saveNotes() {
@@ -2314,9 +2321,9 @@ function saveNotes() {
 }
 
 // ============== CORE WORKOUT ==============
-// Whether core was done, and what, as one line of free text: session.core = { note }.
-// Sessions without core have no `core` field.
-const RECENT_CORE_LIMIT = 4;
+// Whether core was done, and what: session.core = { note }, the exercises as text separated by
+// commas ("dead bugs 3×12, plank 2×45s"). Sessions without core have no `core` field.
+const RECENT_CORE_LIMIT = 8;
 
 function coreNote(session) {
   const note = session.core?.note;
@@ -2329,33 +2336,68 @@ function setCoreNote(session, note) {
   return session;
 }
 
-// The latest different core notes, newest first
-function recentCoreNotes() {
+// The exercises in some core text, each listed once whatever its capitals
+function coreItems(...notes) {
   const byText = new Map();
-  [...history].sort((a, b) => b.startTime - a.startTime).forEach(s => {
-    const note = coreNote(s);
-    if (note && !byText.has(note.toLowerCase())) byText.set(note.toLowerCase(), note);
+  notes.join(',').split(',').map(s => s.trim()).filter(Boolean).forEach(item => {
+    if (!byText.has(item.toLowerCase())) byText.set(item.toLowerCase(), item);
   });
-  return [...byText.values()].slice(0, RECENT_CORE_LIMIT);
+  return [...byText.values()];
+}
+function sameCoreItem(a, b) { return a.toLowerCase() === b.toLowerCase(); }
+
+function recentCoreItems() {
+  const newestFirst = [...history].sort((a, b) => b.startTime - a.startTime);
+  return coreItems(...newestFirst.map(coreNote)).slice(0, RECENT_CORE_LIMIT);
 }
 
-// The Core line is the same in End session, Notes and History: a field, then chips that
-// fill it in one tap. Enter moves on to the notes field.
+// The Core field is the same in End session, Notes and History: a box for adding an exercise,
+// then a pill for each one. The highlighted pills are what was done.
 function coreFieldHtml(id, notesId, value) {
-  const chips = recentCoreNotes().map(note =>
-    `<button type="button" class="core-chip" data-note="${escapeHtml(note)}">${escapeHtml(note)}</button>`).join('');
+  const done = coreItems(value || '');
+  const recent = recentCoreItems();
+  const isDone = item => done.some(d => sameCoreItem(d, item));
+  const pills = [
+    ...done.filter(d => !recent.some(r => sameCoreItem(r, d))).map(d => corePillHtml(d, true)),
+    ...recent.map(r => corePillHtml(r, isDone(r))),
+  ];
   return `
     <div class="modal-section-label">Core (optional)</div>
-    <input id="${id}" class="modal-input" placeholder="dead bugs 3×12, plank 2×45s" autocomplete="off" enterkeyhint="next" data-enter-to="${notesId}" value="${escapeHtml(value || '')}" />
-    ${chips ? `<div class="core-chips" onclick="pickRecentCore(event, '${id}')">${chips}</div>` : ''}
+    <div class="core-add">
+      <input id="${id}" class="modal-input" placeholder="Add, like plank 2×45s" aria-label="Add a core exercise" autocomplete="off" enterkeyhint="done" data-enter-to="${notesId}" />
+      <button type="button" class="add-btn" onclick="addCoreItems('${id}')">Add</button>
+    </div>
+    <div class="core-pills" onclick="toggleCorePill(event)">${pills.join('')}</div>
   `;
+}
+function corePillHtml(item, on) {
+  return `<button type="button" class="core-pill" aria-pressed="${on}">${escapeHtml(item)}</button>`;
 }
 function showCoreField(containerId, id, notesId, value) {
   document.getElementById(containerId).innerHTML = coreFieldHtml(id, notesId, value);
 }
-function pickRecentCore(e, id) {
-  const chip = e.target.closest('.core-chip');
-  if (chip) document.getElementById(id).value = chip.dataset.note;
+function corePills(id) {
+  return document.getElementById(id).closest('.core-add').nextElementSibling;
+}
+function toggleCorePill(e) {
+  const pill = e.target.closest('.core-pill');
+  if (pill) pill.setAttribute('aria-pressed', pill.getAttribute('aria-pressed') !== 'true');
+}
+// Turns what's typed into highlighted pills at the front. Returns false if nothing was typed.
+function addCoreItems(id) {
+  const input = document.getElementById(id);
+  const pills = corePills(id);
+  const items = coreItems(input.value);
+  [...pills.children].filter(p => items.some(i => sameCoreItem(i, p.textContent))).forEach(p => p.remove());
+  pills.insertAdjacentHTML('afterbegin', items.map(i => corePillHtml(i, true)).join(''));
+  input.value = '';
+  input.focus();
+  return items.length > 0;
+}
+// What was done: the highlighted pills, plus anything typed but not added yet
+function coreFieldValue(id) {
+  const done = [...corePills(id).querySelectorAll('[aria-pressed="true"]')].map(p => p.textContent);
+  return coreItems(...done, document.getElementById(id).value).join(', ');
 }
 
 // ============== HISTORY ==============
@@ -2437,13 +2479,22 @@ function keepSessionEdit() {
   const session = history.find(s => String(s.startTime) === historyView.sessionKey);
   if (!session) return;
   session.notes = document.getElementById('edit-notes').value;
-  setCoreNote(session, document.getElementById('edit-core').value);
+  setCoreNote(session, coreFieldValue('edit-core'));
   saveHistory();
 }
 function saveSessionEdit() {
   if (!historyView.editing) return;
   keepSessionEdit();
   renderHistory();
+}
+function deleteSession() {
+  const session = history.find(s => String(s.startTime) === historyView.sessionKey);
+  if (!session) return;
+  const day = new Date(session.startTime).toLocaleDateString('default', { month: 'long', day: 'numeric' });
+  if (!confirm(`Delete "${session.name || 'Untitled'}" from ${day}, with its ${plural(session.sets.length, 'set')}? This can't be undone.`)) return;
+  history = history.filter(s => s !== session);
+  saveHistory();
+  backToHistoryList();
 }
 function clearDayFilter() {
   historyView.dayFilter = null;
@@ -2522,7 +2573,12 @@ function sessionNotesHtml(s, active) {
   return `
     ${coreLineHtml(s)}
     ${s.notes ? `<div class="detail-notes">"${escapeHtml(s.notes)}"</div>` : ''}
-    ${active ? '' : `<button class="detail-edit" onclick="editSession()">${hasText ? 'Edit core and notes' : 'Add core or notes'}</button>`}
+    ${active ? '' : `
+      <div class="detail-actions">
+        <button class="detail-edit" onclick="editSession()">${hasText ? 'Edit core and notes' : 'Add core or notes'}</button>
+        <button class="detail-delete" onclick="deleteSession()">Delete session</button>
+      </div>
+    `}
   `;
 }
 function sessionEditHtml(s) {
@@ -2680,7 +2736,7 @@ function confirmEndSession() {
 function keepEndDraft() {
   STATE.sessionName = document.getElementById('end-name').value.trim();
   STATE.sessionNotes = document.getElementById('end-notes').value;
-  STATE.sessionCore = document.getElementById('end-core').value;
+  STATE.sessionCore = coreFieldValue('end-core');
   document.getElementById('session-name-input').value = STATE.sessionName;
   saveLiveSession();
 }
@@ -2688,7 +2744,7 @@ function endSession() {
   if (!inSession()) return;
   STATE.sessionName = document.getElementById('end-name').value.trim() || 'Untitled';
   STATE.sessionNotes = document.getElementById('end-notes').value;
-  STATE.sessionCore = document.getElementById('end-core').value;
+  STATE.sessionCore = coreFieldValue('end-core');
   // If currently lifting, log that set first
   if (STATE.mode === MODE.LIFTING) logCurrentSet();
   else closeRest();
@@ -2844,6 +2900,8 @@ document.addEventListener('keydown', (e) => {
     const nextField = document.activeElement.dataset.enterTo;
     if (nextField && !isCmdEnter) {
       e.preventDefault();
+      // The Core box adds what's typed first; Enter again, when it's empty, moves on
+      if (document.activeElement.closest('.core-add') && addCoreItems(document.activeElement.id)) return;
       document.getElementById(nextField).focus();
       return;
     }

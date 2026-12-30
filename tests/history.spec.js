@@ -57,3 +57,27 @@ test('a JSON export imports back unchanged', async ({ app }) => {
   await app.page.setInputFiles('#import-file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(file) });
   await expect.poll(() => app.stored('rt-history')).toEqual(history);
 });
+
+test('deletes one session, after asking', async ({ app }) => {
+  const history = [session('2026-12-20T09:00:00', { name: 'Legs' }), session('2026-12-22T09:00:00', { name: 'Test' })];
+  await app.open({ store: { 'rt-history': history } });
+  await app.page.getByRole('button', { name: 'History', exact: true }).click();
+  await app.page.locator('.session-card', { hasText: 'Test' }).click();
+  await app.page.evaluate(() => { window.realConfirm = window.confirm; window.confirm = () => false; });
+  await app.page.getByRole('button', { name: 'Delete session' }).click();
+  expect(await app.stored('rt-history')).toEqual(history);
+  await app.page.evaluate(() => { window.confirm = window.realConfirm; });
+  await app.page.getByRole('button', { name: 'Delete session' }).click();
+  expect(app.dialogs).toEqual(['Delete "Test" from December 22, with its 1 set? This can\'t be undone.']);
+  await expect(app.page.locator('.session-card')).toHaveCount(1);
+  expect(await app.stored('rt-history')).toEqual([history[0]]);
+});
+
+test('the session in progress has no Delete button', async ({ app }) => {
+  await app.open();
+  await app.press('Space');
+  await app.page.getByRole('button', { name: 'History', exact: true }).click();
+  await app.page.locator('.session-card.active').click();
+  await expect(app.page.locator('.detail-head')).toBeVisible();
+  await expect(app.page.getByRole('button', { name: 'Delete session' })).toHaveCount(0);
+});

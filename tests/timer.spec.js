@@ -96,6 +96,28 @@ test('clicking the stage advances; clicking a set opens it for editing', async (
   expect(await app.state()).toMatchObject({ mode: 'resting', setsThisSession: [{ reps: 12 }] });
 });
 
+test('Begin session keeps what was picked first', async ({ app }) => {
+  await app.open();
+  const pick = (grid, name) => app.page.locator(`#${grid}-grid`).getByRole('button', { name, exact: true }).click();
+  await pick('exercise', 'Iso Curl');
+  await pick('weight', '30');
+  await pick('reps', '8');
+  await app.press('Space');
+  expect(await app.state()).toMatchObject({ mode: 'lifting', currentExercise: 'Iso Curl', currentWeight: 30, currentReps: 8 });
+  // The next session starts fresh, and fills in what wasn't picked
+  await app.end();
+  await pick('exercise', 'Incline Curl');
+  await app.press('Space');
+  expect(await app.state()).toMatchObject({ currentExercise: 'Incline Curl', currentWeight: 20, currentReps: 10 });
+});
+
+test('an exercise removed after picking it is not used', async ({ app }) => {
+  await app.open();
+  await app.page.evaluate(() => { selectExercise('Bench'); deleteExercise('Bench'); });
+  await app.press('Space');
+  expect(await app.state()).toMatchObject({ currentExercise: 'Standing Curl', currentWeight: 20 });
+});
+
 test('a default weight of 0 counts as a weight', async ({ app }) => {
   await app.open();
   await app.press('Space');

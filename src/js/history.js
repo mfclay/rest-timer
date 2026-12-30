@@ -77,13 +77,22 @@ function keepSessionEdit() {
   const session = history.find(s => String(s.startTime) === historyView.sessionKey);
   if (!session) return;
   session.notes = document.getElementById('edit-notes').value;
-  setCoreNote(session, document.getElementById('edit-core').value);
+  setCoreNote(session, coreFieldValue('edit-core'));
   saveHistory();
 }
 function saveSessionEdit() {
   if (!historyView.editing) return;
   keepSessionEdit();
   renderHistory();
+}
+function deleteSession() {
+  const session = history.find(s => String(s.startTime) === historyView.sessionKey);
+  if (!session) return;
+  const day = new Date(session.startTime).toLocaleDateString('default', { month: 'long', day: 'numeric' });
+  if (!confirm(`Delete "${session.name || 'Untitled'}" from ${day}, with its ${plural(session.sets.length, 'set')}? This can't be undone.`)) return;
+  history = history.filter(s => s !== session);
+  saveHistory();
+  backToHistoryList();
 }
 function clearDayFilter() {
   historyView.dayFilter = null;
@@ -162,7 +171,12 @@ function sessionNotesHtml(s, active) {
   return `
     ${coreLineHtml(s)}
     ${s.notes ? `<div class="detail-notes">"${escapeHtml(s.notes)}"</div>` : ''}
-    ${active ? '' : `<button class="detail-edit" onclick="editSession()">${hasText ? 'Edit core and notes' : 'Add core or notes'}</button>`}
+    ${active ? '' : `
+      <div class="detail-actions">
+        <button class="detail-edit" onclick="editSession()">${hasText ? 'Edit core and notes' : 'Add core or notes'}</button>
+        <button class="detail-delete" onclick="deleteSession()">Delete session</button>
+      </div>
+    `}
   `;
 }
 function sessionEditHtml(s) {
