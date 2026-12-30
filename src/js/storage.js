@@ -3,6 +3,7 @@
 const SETTINGS_KEY = 'rt-settings';
 const HISTORY_KEY = 'rt-history';
 const LIVE_KEY = 'rt-live';
+const BACKUP_KEY = 'rt-last-backup'; // when, in milliseconds
 
 const unreadableData = []; // filled by readStored, reported once after the first render
 
@@ -35,6 +36,8 @@ function loadHistory() {
   return readStored(HISTORY_KEY, 'workout history', Array.isArray) ?? [];
 }
 function saveHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+// Asks the browser not to clear this data when space runs low. It may say no.
+function keepStorage() { navigator.storage?.persist?.().catch(() => {}); }
 
 // The session in progress is saved on every change, so a reload (or the phone
 // dropping the tab between sets) picks up where it left off.

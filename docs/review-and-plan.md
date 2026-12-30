@@ -410,13 +410,13 @@ Branch: `docs-and-cleanup`
 
 | Phase | State |
 |---|---|
-| 0 Prep | Favicon shipped. Still open: the `agents-md` worktree, the history backup |
+| 0 Prep | Done |
 | 1 Transitions, pause, live session (and B3) | Shipped in version 1.1 |
 | 2 Small bugs | Shipped in version 1.2 |
 | Source files, build and tests (added 2026-12-28) | Shipped in version 1.3.0 |
-| 3 Delegated handlers | Not started |
-| 4 Schema, backup, import | Started: importing merges by start time and checks each session (version 1.5.0, fixes B4). There's no "Replace all" choice. Still to do: schema version, settings in the backup, backup reminder, Home Screen app |
-| 5 Core workout tracking | Built on `core-workout-tracking` as version 1.4.0, ahead of Phases 3 and 4. Item 7, filling in past sessions, is on `history-progress-view`: a one-time dialog opened from Settings. The owner replaced the single line and its chips with a pill per exercise (2026-12-29); `REST-TIMER.md` describes it |
-| Main screen and dialog fixes (added 2026-12-29) | Same branch: nothing cut off on short screens, Begin session keeps your picks, a readable last set on phones, ✕ to close, a shorter way to Settings' options, deleting a session |
-| History page redesign (added 2026-12-29) | Built on `history-progress-view` as version 1.5.0. `REST-TIMER.md` describes it. It uses one click listener, so History no longer needs Phase 3 |
+| 3 Delegated handlers | B10 is fixed in version 1.6.0, without the rest of this phase: `jsString()` makes any name safe in an inline handler, so the handlers could stay |
+| 4 Schema, backup, import | Started: importing merges by start time and checks each session (version 1.5.0, fixes B4). There's no "Replace all" choice. Finished in version 1.6.0: settings in the backup, a last-backup line, `navigator.storage.persist()`, Home Screen support. The version number is in the backup file only; `rt-schema-version` and `migrate()` were left out because nothing needs migrating yet |
+| 5 Core workout tracking | Shipped in version 1.4.0, ahead of Phases 3 and 4. Item 7, filling in past sessions, shipped in 1.5.0: a one-time dialog opened from Settings. The owner replaced the single line and its chips with a pill per exercise (2026-12-29); `REST-TIMER.md` describes it |
+| Main screen and dialog fixes (added 2026-12-29) | Shipped in version 1.4.0: nothing cut off on short screens, Begin session keeps your picks, a readable last set on phones, ✕ to close, a shorter way to Settings' options, deleting a session |
+| History page redesign (added 2026-12-29) | Shipped in version 1.5.0. `REST-TIMER.md` describes it. It uses one click listener, so History no longer needs Phase 3 |
 | 6 Housekeeping | Not started |

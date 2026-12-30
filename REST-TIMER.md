@@ -91,11 +91,12 @@ The bottom panel takes the height it needs and the stage gets the rest. The time
 
 ## Persistent state (localStorage)
 
-Three keys:
+Four keys:
 
 - `rt-settings` — per-exercise rest targets (in seconds), quick-pick weights per exercise, quick-pick reps, sound on/off, wake-lock on/off, lb/kg unit
 - `rt-history` — array of completed sessions; each session contains its sets array, start time and duration, name, notes, and `core: { note }` if core was done
 - `rt-live` — the session in progress, saved on every change so a reload can resume it; removed when the session ends
+- `rt-last-backup` — when the last backup was made, in milliseconds
 
 ```js
 // rt-settings shape
@@ -111,9 +112,20 @@ Three keys:
 
 `coreFilled` in `rt-settings` means past notes have already been offered for the Core field.
 
-**Importing merges.** A JSON import adds the sessions this browser doesn't have, matched by start
-time, and leaves the rest as they are. There's no sync, so this is how a laptop and a phone share
-a history.
+**Backups.** Settings → Data → Back up saves one JSON file:
+`{ app: 'rest-timer', version: 2, exportedAt, settings, history }`. Phones get the share sheet
+instead of a download. Settings says when the last one was made, in amber once it's over 30 days
+old with sessions since. Files from before 1.6.0 are only the list of sessions, and still import.
+
+**Restoring merges.** A dialog asks first. It adds the sessions this browser doesn't have, matched
+by start time, and leaves the rest as they are. Exercises and settings are a separate checkbox, and
+replace the ones here. `usableSettings()` keeps only values that are safe to use. A file with a
+newer `version` than the app knows is refused. There's no sync, so this is how a laptop and a phone
+share a history.
+
+**On a Home Screen.** `manifest.webmanifest` and `icons/` make the app open full screen. On an iPhone
+the Home Screen app has its own storage, apart from Safari's, so history has to be moved with a
+backup. The icons are `favicon.svg` with square corners and a margin.
 
 ---
 
@@ -183,7 +195,7 @@ src/js/                plain scripts that share one scope, joined in this order:
   history.js           the History page: calendar, list, one exercise's view
   fill-core.js         the one-time offer to fill in core from past notes
   end-session.js       End session dialog, session-name suggestions
-  export-import.js     CSV and JSON
+  export-import.js     backup, restore and CSV
   keyboard.js          shortcuts, Enter and Esc in dialogs
   start.js             runs last: first render, then restores a session
 scripts/build.mjs      the build, and the list that sets the order above
@@ -195,6 +207,9 @@ tests/                 browser tests (Playwright)
 | `npm run build` | Writes `index.html` from `src/` |
 | `npm run check` | Fails if `index.html` doesn't match `src/`, and says why |
 | `npm test` | Runs the check, then the browser tests |
+
+**Names in inline handlers** go through `jsString()`: `onclick="pick(${jsString(name)})"`. It handles
+quotes, backslashes and markup. Elsewhere in HTML, use `escapeHtml()`.
 
 **Constants** live in the file that owns them, not in one shared file: `MODE` and `inSession()` in
 `state.js`, storage keys in `storage.js`, timings in `defaults.js`. Name a value when it's used in
@@ -240,4 +255,4 @@ Frequencies are hardcoded in `chimeTarget()` and `chimeOver()`.
 
 - Per-set notes (the app has session-level notes only)
 - Programmable workout templates ("today is push day → these exercises in this order")
-- PWA manifest + service worker for offline install
+- A service worker, so the app opens with no connection

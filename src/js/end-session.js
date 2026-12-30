@@ -38,6 +38,7 @@ function addToHistory(session) {
   if (existing >= 0) history[existing] = session;
   else history.push(session);
   saveHistory();
+  keepStorage();
 }
 
 function resetSession() {
@@ -75,7 +76,7 @@ sessionNameInput.addEventListener('input', () => {
   const names = [...new Set(history.map(s => s.name).filter(Boolean))];
   const matches = names.filter(n => n.toLowerCase().includes(q) && n.toLowerCase() !== q).slice(0, 5);
   if (matches.length === 0) { autoEl.style.display = 'none'; return; }
-  autoEl.innerHTML = matches.map(n => `<div class="autocomplete-item" onclick="pickSessionName('${escapeAttr(n)}')">${escapeHtml(n)}</div>`).join('');
+  autoEl.innerHTML = matches.map(n => `<div class="autocomplete-item" onclick="pickSessionName(${jsString(n)})">${escapeHtml(n)}</div>`).join('');
   autoEl.style.display = 'block';
 });
 sessionNameInput.addEventListener('blur', () => setTimeout(() => autoEl.style.display = 'none', 150));

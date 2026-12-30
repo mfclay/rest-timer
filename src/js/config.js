@@ -73,8 +73,6 @@ function setCustomExercise() {
     SETTINGS.quickWeights[name] = defaultQuickWeights();
     saveSettings();
   }
-  STATE.currentExercise = name;
   closeModal('custom-exercise-modal');
-  saveLiveSession();
-  render();
+  selectExercise(name);
 }

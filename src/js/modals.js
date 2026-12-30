@@ -13,9 +13,19 @@ function dismissModal(id) {
   closeModal(id);
 }
 
+let toastTimer = null;
+function showToast(text) {
+  const toast = document.getElementById('toast');
+  toast.textContent = text;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), TOAST_MS);
+}
+
 function openSettings() {
   renderTargetsList();
   renderFillCoreButton();
+  renderBackupStatus();
   const active = SETTINGS.globalRest !== null;
   document.getElementById('global-rest-input').value = fmtTime(SETTINGS.globalRest ?? DEFAULT_REST_SECONDS);
   document.getElementById('global-rest-toggle').classList.toggle('on', active);
@@ -31,8 +41,8 @@ function renderTargetsList() {
   list.innerHTML = Object.keys(SETTINGS.targets).map(name => `
     <div class="settings-row">
       <span class="name">${escapeHtml(name)}</span>
-      <input class="target-input" value="${fmtTime(SETTINGS.targets[name])}" onchange="updateTarget('${escapeAttr(name)}', this.value)" />
-      <button class="delete-btn" onclick="deleteExercise('${escapeAttr(name)}')">Remove</button>
+      <input class="target-input" value="${fmtTime(SETTINGS.targets[name])}" onchange="updateTarget(${jsString(name)}, this.value)" />
+      <button class="delete-btn" onclick="deleteExercise(${jsString(name)})">Remove</button>
     </div>
   `).join('');
 }

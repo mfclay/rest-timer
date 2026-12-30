@@ -71,6 +71,7 @@ const MODAL_SUBMIT = {
   'end-modal': endSession,
   'history-modal': saveSessionEdit,
   'fill-core-modal': () => {}, // a long list: only the button saves it
+  'import-modal': runImport,
 };
 
 // What to save when a modal is closed without submitting it
