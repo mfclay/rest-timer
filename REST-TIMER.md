@@ -22,7 +22,7 @@ Three modes drive nearly every visual change in the app:
 |---|---|---|---|---|
 | `ready` | App load, end of session | `00:00` (white) | "Begin session" | nothing |
 | `lifting` | Press space from `ready` or `resting` | Counts up (white) | "Done — start rest" | nothing yet |
-| `resting` | Press space from `lifting` | Counts up (green/amber/red as it crosses thresholds) | "Start next set" | the set that just finished |
+| `resting` | Press space from `lifting` | Counts up (green, then amber 15 seconds past the target) | "Start next set" | the set that just finished |
 
 Set objects are pushed to `STATE.setsThisSession` when `lifting → resting` happens. The `restAfter` field on that set is filled in later when `resting → lifting` happens.
 
@@ -221,7 +221,7 @@ runs the check and the tests on every pull request.
 
 When sound is enabled, the timer plays:
 - A two-tone chime when rest hits the target duration for that exercise
-- A lower tone when rest reaches 2× the target ("you're loitering")
+- A lower tone 15 seconds past the target (`OVER_REST_SECONDS`), when the timer turns amber
 
 Frequencies are hardcoded in `chimeTarget()` and `chimeOver()`.
 
