@@ -1,4 +1,4 @@
-// Shown at the bottom of Settings, to tell which version a phone is running. The build
+// Shown in Settings, under Data, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
 const APP_VERSION = '{{version}}';
 const APP_BUILD = '{{build}}';

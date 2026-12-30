@@ -21,6 +21,14 @@ document.addEventListener('keydown', (e) => {
     if (focusInModal && tag === 'BUTTON') return; // press that button (e.g. Cancel), don't submit
     const isTextarea = tag === 'TEXTAREA';
     const isCmdEnter = e.metaKey || e.ctrlKey;
+    const nextField = document.activeElement.dataset.enterTo;
+    if (nextField && !isCmdEnter) {
+      e.preventDefault();
+      // The Core box adds what's typed first; Enter again, when it's empty, moves on
+      if (document.activeElement.closest('.core-add') && addCoreItems(document.activeElement.id)) return;
+      document.getElementById(nextField).focus();
+      return;
+    }
     if (isTextarea && !isCmdEnter) return; // allow newline in textareas
 
     const submitFn = MODAL_SUBMIT[shownModal.id];
@@ -61,10 +69,12 @@ const MODAL_SUBMIT = {
   'edit-set-modal': saveEditedSet,
   'notes-modal': saveNotes,
   'end-modal': endSession,
+  'history-modal': saveSessionEdit,
 };
 
 // What to save when a modal is closed without submitting it
 const MODAL_KEEP_DRAFT = {
   'notes-modal': keepNotesDraft,
   'end-modal': keepEndDraft,
+  'history-modal': keepSessionEdit,
 };

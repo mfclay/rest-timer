@@ -63,3 +63,19 @@ test('a closed dialog does not react to Enter', async ({ app }) => {
   await app.press('Enter');
   expect(await app.state()).toMatchObject({ mode: 'lifting', sessionNotes: '' });
 });
+
+test('the ✕ closes a dialog and keeps what was typed', async ({ app }) => {
+  await app.open();
+  await app.press('Space');
+  await app.openNotes();
+  await app.page.fill('#notes-textarea', 'kept');
+  await app.page.locator('#notes-modal').getByRole('button', { name: 'Close' }).click();
+  await expect(app.shown('notes-modal')).toHaveCount(0);
+  expect((await app.state()).sessionNotes).toBe('kept');
+  for (const [fn, id] of [['openSettings', 'settings-modal'], ['openHistory', 'history-modal'], ['openEditLastSet', 'edit-set-modal']]) {
+    if (fn === 'openEditLastSet') await app.press('Space');
+    await app.page.evaluate((name) => window[name](), fn);
+    await app.page.locator(`#${id}`).getByRole('button', { name: 'Close' }).click();
+    await expect(app.shown(id)).toHaveCount(0);
+  }
+});

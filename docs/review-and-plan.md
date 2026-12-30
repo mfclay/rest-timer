@@ -21,7 +21,7 @@ number looks off. The code now lives in `src/js/`.
 - **Edit `src/`, never `index.html`.** The build joins `src/` into the one file that ships (decided
   2026-12-28). Still no framework and no runtime dependencies. See `REST-TIMER.md`.
 - **Raise `version` in `package.json`** in every PR that changes the app, then rebuild.
-  It shows at the bottom of Settings, so the owner can tell which version their phone has.
+  It shows in Settings, under Data, so the owner can tell which version their phone has.
 - **Use US English** in code comments, commit messages and docs.
 - **Branches use bare kebab-case names with no prefix**, e.g. `fix-pause-and-live-session`,
   `core-workout-tracking`. Never `feat/…` or `fix/…`.
@@ -416,5 +416,7 @@ Branch: `docs-and-cleanup`
 | Source files, build and tests (added 2026-12-28) | Shipped in version 1.3.0 |
 | 3 Delegated handlers | Not started |
 | 4 Schema, backup, import | Not started |
-| 5 Core workout tracking | Not started |
+| 5 Core workout tracking | Built on `core-workout-tracking` as version 1.4.0, ahead of Phases 3 and 4. Still to do: item 7, filling in past sessions, which needs the owner's search words. The owner replaced the single line and its chips with a pill per exercise (2026-12-29); `REST-TIMER.md` describes it |
+| Main screen and dialog fixes (added 2026-12-29) | Same branch: nothing cut off on short screens, Begin session keeps your picks, a readable last set on phones, ✕ to close, a shorter way to Settings' options, deleting a session |
+| History page redesign | Next, to be discussed with the owner. The calendar's core mark is part of it |
 | 6 Housekeeping | Not started |

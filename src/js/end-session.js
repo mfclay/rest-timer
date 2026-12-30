@@ -2,12 +2,14 @@
 function confirmEndSession() {
   document.getElementById('end-name').value = STATE.sessionName || '';
   document.getElementById('end-notes').value = STATE.sessionNotes || '';
+  showCoreField('end-core-field', 'end-core', 'end-notes', STATE.sessionCore);
   openModal('end-modal');
   setTimeout(() => document.getElementById('end-name').focus(), 50);
 }
 function keepEndDraft() {
   STATE.sessionName = document.getElementById('end-name').value.trim();
   STATE.sessionNotes = document.getElementById('end-notes').value;
+  STATE.sessionCore = coreFieldValue('end-core');
   document.getElementById('session-name-input').value = STATE.sessionName;
   saveLiveSession();
 }
@@ -15,16 +17,17 @@ function endSession() {
   if (!inSession()) return;
   STATE.sessionName = document.getElementById('end-name').value.trim() || 'Untitled';
   STATE.sessionNotes = document.getElementById('end-notes').value;
+  STATE.sessionCore = coreFieldValue('end-core');
   // If currently lifting, log that set first
   if (STATE.mode === MODE.LIFTING) logCurrentSet();
   else closeRest();
-  addToHistory({
+  addToHistory(setCoreNote({
     startTime: STATE.sessionStart,
     duration: Math.floor((Date.now() - STATE.sessionStart) / 1000),
     name: STATE.sessionName,
     notes: STATE.sessionNotes,
     sets: STATE.setsThisSession,
-  });
+  }, STATE.sessionCore));
   closeModal('end-modal');
   resetSession();
 }

@@ -15,12 +15,12 @@ function renderHeader() {
     elapsedEl.style.display = 'none';
     setEl.style.display = 'none';
     endBtn.style.display = 'none';
-    footer.style.display = 'none';
+    footer.style.visibility = 'hidden'; // keeps its space, so the timer doesn't move
   } else {
     elapsedEl.style.display = 'inline';
     setEl.style.display = 'inline';
     endBtn.style.display = 'flex';
-    footer.style.display = 'flex';
+    footer.style.visibility = 'visible';
     setEl.textContent = `Set ${STATE.currentSetNumber}`;
   }
 
@@ -189,16 +189,12 @@ function renderSessionRail() {
     // Older cards fade upward; newest is fully opaque
     const distanceFromNewest = lastIdx - i;
     const opacity = Math.max(0.35, 1 - distanceFromNewest * 0.18);
-    const main = [
-      s.exercise || '—',
-      s.weight != null ? `${s.weight}` : '—',
-      `× ${s.reps ?? '—'}`,
-    ].join(' · ');
     const realIdx = STATE.setsThisSession.length - recent.length + i;
     return `<div class="session-rail-item ${isLast ? 'recent' : ''}" style="opacity:${opacity.toFixed(2)}" onclick="editSetByIndex(${realIdx})" title="Click to edit">
       <div class="rail-line">
         <span class="num">SET ${s.setNum}</span>
-        <span class="rail-main">${escapeHtml(main)}</span>
+        <span class="rail-main">${escapeHtml(s.exercise || '—')}</span>
+        <span class="rail-load">${escapeHtml(`${s.weight ?? '—'} × ${s.reps ?? '—'}`)}</span>
       </div>
       ${s.restAfter ? `<div class="rail-rest">rest ${fmtTime(s.restAfter)}</div>` : ''}
     </div>`;

@@ -1,10 +1,11 @@
 // ============== HISTORY ==============
 // Which history screen is showing: the calendar+list, or one session's sets.
-// dayFilter narrows the list to a single calendar day.
-let historyView = { mode: 'list', sessionKey: null, dayFilter: null };
+// dayFilter narrows the list to a single calendar day. editing is true while a finished
+// session's core and notes are being changed in the detail screen.
+let historyView = { mode: 'list', sessionKey: null, dayFilter: null, editing: false };
 
 function openHistory() {
-  historyView = { mode: 'list', sessionKey: null, dayFilter: null };
+  historyView = { mode: 'list', sessionKey: null, dayFilter: null, editing: false };
   renderHistory();
   openModal('history-modal');
 }
@@ -36,13 +37,13 @@ function allSessionEntries() {
     entries.push({
       key: 'current',
       active: true,
-      session: {
+      session: setCoreNote({
         startTime: STATE.sessionStart,
         duration: Math.floor((Date.now() - STATE.sessionStart) / 1000),
         name: STATE.sessionName,
         notes: STATE.sessionNotes,
         sets: STATE.setsThisSession,
-      },
+      }, STATE.sessionCore),
     });
   }
   return entries;
@@ -51,12 +52,47 @@ function allSessionEntries() {
 function openSessionDetail(key) {
   historyView.mode = 'detail';
   historyView.sessionKey = String(key);
+  historyView.editing = false;
   renderHistory();
 }
 function backToHistoryList() {
+  keepSessionEdit();
   historyView.mode = 'list';
   historyView.sessionKey = null;
   renderHistory();
+}
+function editSession() {
+  historyView.editing = true;
+  renderHistory();
+  document.querySelector('.detail-form .modal-actions').scrollIntoView({ block: 'nearest' });
+}
+function cancelSessionEdit() {
+  historyView.editing = false;
+  renderHistory();
+}
+// Also runs when History closes or goes back mid-edit, so typed text isn't lost
+function keepSessionEdit() {
+  if (!historyView.editing) return;
+  historyView.editing = false;
+  const session = history.find(s => String(s.startTime) === historyView.sessionKey);
+  if (!session) return;
+  session.notes = document.getElementById('edit-notes').value;
+  setCoreNote(session, coreFieldValue('edit-core'));
+  saveHistory();
+}
+function saveSessionEdit() {
+  if (!historyView.editing) return;
+  keepSessionEdit();
+  renderHistory();
+}
+function deleteSession() {
+  const session = history.find(s => String(s.startTime) === historyView.sessionKey);
+  if (!session) return;
+  const day = new Date(session.startTime).toLocaleDateString('default', { month: 'long', day: 'numeric' });
+  if (!confirm(`Delete "${session.name || 'Untitled'}" from ${day}, with its ${plural(session.sets.length, 'set')}? This can't be undone.`)) return;
+  history = history.filter(s => s !== session);
+  saveHistory();
+  backToHistoryList();
 }
 function clearDayFilter() {
   historyView.dayFilter = null;
@@ -121,8 +157,39 @@ function renderSessionDetail() {
     <div class="detail-groups">
       ${groupsHtml || '<div class="empty-history">No sets were logged in this session.</div>'}
     </div>
-    ${s.notes ? `<div class="detail-notes">"${escapeHtml(s.notes)}"</div>` : ''}
+    ${historyView.editing && !entry.active ? sessionEditHtml(s) : sessionNotesHtml(s, entry.active)}
     <div class="detail-totals">${plural(s.sets.length, 'set')} · ${plural(groups.length, 'exercise')}${totalVol > 0 ? ` · ${totalVol.toLocaleString()} ${SETTINGS.unit} total volume` : ''}</div>
+  `;
+}
+
+function coreLineHtml(s) {
+  const note = coreNote(s);
+  return note ? `<div class="core-line"><span class="core-tag">Core</span>${escapeHtml(note)}</div>` : '';
+}
+function sessionNotesHtml(s, active) {
+  const hasText = coreNote(s) || s.notes;
+  return `
+    ${coreLineHtml(s)}
+    ${s.notes ? `<div class="detail-notes">"${escapeHtml(s.notes)}"</div>` : ''}
+    ${active ? '' : `
+      <div class="detail-actions">
+        <button class="detail-edit" onclick="editSession()">${hasText ? 'Edit core and notes' : 'Add core or notes'}</button>
+        <button class="detail-delete" onclick="deleteSession()">Delete session</button>
+      </div>
+    `}
+  `;
+}
+function sessionEditHtml(s) {
+  return `
+    <div class="detail-form">
+      <div id="edit-core-field" class="modal-section">${coreFieldHtml('edit-core', 'edit-notes', coreNote(s))}</div>
+      <div class="modal-section-label">Notes</div>
+      <textarea id="edit-notes" class="modal-textarea">${escapeHtml(s.notes || '')}</textarea>
+      <div class="modal-actions">
+        <button class="modal-btn secondary" onclick="cancelSessionEdit()">Cancel</button>
+        <button class="modal-btn primary" onclick="saveSessionEdit()">Save</button>
+      </div>
+    </div>
   `;
 }
 
@@ -145,6 +212,14 @@ function renderCalendar() {
     workedDays.add(new Date(STATE.sessionStart).getDate());
   }
 
+  const coreDays = new Set(
+    allSessionEntries()
+      .filter(e => coreNote(e.session))
+      .map(e => new Date(e.session.startTime))
+      .filter(d => d.getMonth() === calMonth && d.getFullYear() === calYear)
+      .map(d => d.getDate())
+  );
+
   const monthSessions = history.filter(s => { const d = new Date(s.startTime); return d.getMonth() === calMonth && d.getFullYear() === calYear; });
   const totalSec = monthSessions.reduce((sum, s) => sum + (s.duration || 0), 0);
 
@@ -155,6 +230,7 @@ function renderCalendar() {
     const cls = ['cal-day'];
     const worked = workedDays.has(d);
     if (worked) cls.push('worked');
+    if (coreDays.has(d)) cls.push('core');
     if (isToday(d)) cls.push('today');
     if (f && f.day === d && f.month === calMonth && f.year === calYear) cls.push('selected');
     const click = worked ? ` onclick="openDay(${d})" title="View this day"` : '';
@@ -176,6 +252,7 @@ function renderCalendar() {
     <div class="month-stats">
       <div class="stat"><div class="num">${monthSessions.length}</div><div class="lbl">sessions</div></div>
       <div class="stat"><div class="num">${fmtTimeLong(totalSec)}</div><div class="lbl">total time</div></div>
+      <div class="stat"><div class="num">${monthSessions.filter(coreNote).length} / ${monthSessions.length}</div><div class="lbl">with core</div></div>
     </div>
   `;
 }
@@ -211,6 +288,7 @@ function renderSessionList() {
           <span class="session-card-dur">IN PROGRESS</span>
         </div>
         <div class="session-card-meta">${plural(exercises, 'exercise')} · ${plural(totalSets, 'set')} · ${fmtTimeLong(dur)}</div>
+        ${coreLineHtml({ core: { note: STATE.sessionCore } })}
       </div>
     `);
   }
@@ -233,6 +311,7 @@ function renderSessionList() {
           <span class="session-card-dur">${fmtTimeLong(s.duration)}</span>
         </div>
         <div class="session-card-meta">${plural(exCount, 'exercise')} · ${plural(s.sets.length, 'set')}${totalVol > 0 ? ` · ${totalVol.toLocaleString()} ${SETTINGS.unit}` : ''}</div>
+        ${coreLineHtml(s)}
         ${s.notes ? `<div class="session-card-note">"${escapeHtml(s.notes)}"</div>` : ''}
       </div>
     `;
