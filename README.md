@@ -56,10 +56,12 @@ count as progress even when the weight stays the same.
 
 Your workouts are saved in your browser and never sent anywhere. That also means:
 
-- **Each browser has its own history.** To copy it to another one, use **Export JSON** in Settings,
-  then **Import JSON** on the other device. Importing adds the sessions that are missing and leaves
-  the rest alone. Your exercises and other settings aren't included.
-- **Clearing your browser's site data erases it**, so export a backup now and then.
+- **Clearing your browser's site data erases them.** Use **Back up** in Settings now and then. It
+  saves one file with your history, exercises and settings, and Settings shows when you last did it.
+- **Each browser has its own history.** To move to another one, back up, then use **Restore a backup**
+  there. It adds the sessions that are missing and leaves the rest alone.
+- **An iPhone's Home Screen app counts as a separate browser.** To use the app from an icon, add it to
+  your Home Screen first, then restore your backup there.
 
 **Export CSV** gives you a file for a spreadsheet.
 
@@ -78,5 +80,8 @@ npm test         # checks that index.html matches src/, then runs the browser te
 ```
 
 Commit `src/` and `index.html` together. Every pull request runs the same checks.
+
+`lakebed/` is a second version of the app, hosted on [Lakebed](https://lakebed.dev), that syncs one
+person's devices through Google sign-in. Only its owner can sync there, but you can deploy your own.
 
 [REST-TIMER.md](REST-TIMER.md) explains how the app works and how the code is organized.
