@@ -15,9 +15,8 @@ test('core entered when ending a session is saved and shown everywhere in Histor
   expect((await app.stored('rt-history'))[0].core).toEqual({ note: 'dead bugs 3×12' });
   await openHistory(app);
   await expect(app.page.locator('.session-card .core-line')).toHaveText('Coredead bugs 3×12');
-  await expect(app.page.locator('.cal-day.core')).toHaveText('28');
-  await expect(app.page.locator('.month-stats')).toContainText('1 / 1with core');
-  await app.page.locator('.session-card').click();
+  await expect(app.page.locator('#history-side .history-totals')).toContainText('1 of 1with core');
+  await app.page.locator('.session-card-head').click();
   await expect(app.page.locator('.core-line')).toContainText('dead bugs 3×12');
 });
 
@@ -30,8 +29,9 @@ test('a session without core has no core field, tag or mark', async ({ app }) =>
   expect((await app.stored('rt-history'))[0]).not.toHaveProperty('core');
   await openHistory(app);
   await expect(app.page.locator('.session-card')).toHaveCount(1);
-  await expect(app.page.locator('.core-line, .cal-day.core')).toHaveCount(0);
-  await expect(app.page.locator('.month-stats')).toContainText('0 / 1with core');
+  await expect(app.page.locator('.core-line')).toHaveCount(0);
+  await expect(app.page.locator('#history-side .history-totals')).toContainText('0 of 1with core');
+  await expect(app.page.locator('.week-row', { hasText: 'Core' })).toHaveCount(0);
 });
 
 test('past exercises are offered one by one, newest first, without repeats', async ({ app }) => {
@@ -130,7 +130,7 @@ test.describe('editing a finished session', () => {
   const open = async (app, name) => {
     await app.open({ store: { 'rt-history': history } });
     await openHistory(app);
-    await app.page.locator('.session-card', { hasText: name }).click();
+    await app.page.locator('.session-card-head', { hasText: name }).click();
     await app.page.locator('.detail-edit').click();
   };
 
@@ -139,7 +139,7 @@ test.describe('editing a finished session', () => {
     await expect(app.page.locator('#edit-notes')).toHaveValue('heavy');
     await pill(app, 'plank').click();
     await app.page.locator('#history-modal').getByRole('button', { name: 'Save' }).click();
-    await expect(app.page.locator('.core-line')).toContainText('plank');
+    await expect(app.page.locator('.session-card-detail .core-line')).toContainText('plank');
     expect(await app.stored('rt-history')).toEqual([{ ...history[0], core: { note: 'plank' } }, history[1]]);
   });
 
@@ -150,20 +150,20 @@ test.describe('editing a finished session', () => {
     expect((await app.stored('rt-history'))[1]).not.toHaveProperty('core');
   });
 
-  test('Cancel discards; closing or going back keeps', async ({ app }) => {
+  test('Cancel discards; closing or moving on keeps', async ({ app }) => {
     await open(app, 'Push');
     await app.page.fill('#edit-core', 'wrong');
     await app.page.locator('#history-modal').getByRole('button', { name: 'Cancel' }).click();
     expect(await app.stored('rt-history')).toEqual(history);
     await app.page.locator('.detail-edit').click();
-    await app.page.fill('#edit-core', 'kept by back');
-    await app.page.getByRole('button', { name: 'Back' }).click();
-    await expect(app.page.locator('.session-card').first()).toContainText('kept by back');
-    await app.page.locator('.session-card', { hasText: 'Push' }).click();
+    await app.page.fill('#edit-core', 'kept by moving on');
+    await app.page.locator('.session-card-head', { hasText: 'Legs' }).click(); // opening another keeps it too
+    await expect(app.page.locator('.session-card').first()).toContainText('kept by moving on');
+    await app.page.locator('.session-card-head', { hasText: 'Push' }).click();
     await app.page.locator('.detail-edit').click();
     await app.page.fill('#edit-notes', 'kept by Esc');
     await app.press('Escape');
-    expect((await app.stored('rt-history'))[1]).toMatchObject({ notes: 'kept by Esc', core: { note: 'plank, kept by back' } });
+    expect((await app.stored('rt-history'))[1]).toMatchObject({ notes: 'kept by Esc', core: { note: 'plank, kept by moving on' } });
   });
 });
 
@@ -186,7 +186,7 @@ test('markup in a core note is shown as text', async ({ app }) => {
   await app.open({ store: { 'rt-history': [withCore('2026-12-20T09:00:00', note)] } });
   await openHistory(app);
   await expect(app.page.locator('.session-card .core-line')).toContainText(note);
-  await app.page.locator('.session-card').click();
+  await app.page.locator('.session-card-head').click();
   await app.page.locator('.detail-edit').click();
   await expect(done(app)).toHaveText([note]);
   await expect(app.page.locator('#history-modal img')).toHaveCount(0);
@@ -209,7 +209,7 @@ test.describe('on a phone', () => {
       await fits(fn);
       if (fn !== 'openHistory') await app.press('Escape');
     }
-    await app.page.locator('.session-card', { hasText: 'Core' }).click();
+    await app.page.locator('.session-card-head').last().click();
     await fits('detail');
     await app.page.locator('.detail-edit').click();
     await fits('edit form');

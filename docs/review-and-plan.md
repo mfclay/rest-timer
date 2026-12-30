@@ -415,8 +415,8 @@ Branch: `docs-and-cleanup`
 | 2 Small bugs | Shipped in version 1.2 |
 | Source files, build and tests (added 2026-12-28) | Shipped in version 1.3.0 |
 | 3 Delegated handlers | Not started |
-| 4 Schema, backup, import | Not started |
-| 5 Core workout tracking | Built on `core-workout-tracking` as version 1.4.0, ahead of Phases 3 and 4. Still to do: item 7, filling in past sessions, which needs the owner's search words. The owner replaced the single line and its chips with a pill per exercise (2026-12-29); `REST-TIMER.md` describes it |
+| 4 Schema, backup, import | Started: importing merges by start time and checks each session (version 1.5.0, fixes B4). There's no "Replace all" choice. Still to do: schema version, settings in the backup, backup reminder, Home Screen app |
+| 5 Core workout tracking | Built on `core-workout-tracking` as version 1.4.0, ahead of Phases 3 and 4. Item 7, filling in past sessions, is on `history-progress-view`: a one-time dialog opened from Settings. The owner replaced the single line and its chips with a pill per exercise (2026-12-29); `REST-TIMER.md` describes it |
 | Main screen and dialog fixes (added 2026-12-29) | Same branch: nothing cut off on short screens, Begin session keeps your picks, a readable last set on phones, ✕ to close, a shorter way to Settings' options, deleting a session |
-| History page redesign | Next, to be discussed with the owner. The calendar's core mark is part of it |
+| History page redesign (added 2026-12-29) | Built on `history-progress-view` as version 1.5.0. `REST-TIMER.md` describes it. It uses one click listener, so History no longer needs Phase 3 |
 | 6 Housekeeping | Not started |

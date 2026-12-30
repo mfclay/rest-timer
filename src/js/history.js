@@ -1,36 +1,20 @@
 // ============== HISTORY ==============
-// Which history screen is showing: the calendar+list, or one session's sets.
-// dayFilter narrows the list to a single calendar day. editing is true while a finished
-// session's core and notes are being changed in the detail screen.
-let historyView = { mode: 'list', sessionKey: null, dayFilter: null, editing: false };
+// One page: a calendar beside a weekly grid (or one exercise's progress) and the sessions.
+// focus narrows all of it to { lift: name } or { core: true }. openKey is the session showing
+// its sets, and editing is true while that session's core and notes are being changed.
+// weeks is the time range, 0 for everything.
+const historyView = { focus: null, weeks: 13, metric: 'best', openKey: null, editing: false, moreLifts: false };
+const HISTORY_RANGES = [[4, '4 weeks'], [13, '3 months'], [0, 'All']];
+const GAP_NOTE_DAYS = 21; // say so in the list when this long passed between sessions
 
 function openHistory() {
-  historyView = { mode: 'list', sessionKey: null, dayFilter: null, editing: false };
-  renderHistory();
+  Object.assign(historyView, { focus: null, openKey: null, editing: false, moreLifts: false });
+  renderHistory({ toTop: true });
   openModal('history-modal');
 }
 
-function renderHistory() {
-  const wrap = document.getElementById('history-content');
-  if (historyView.mode === 'detail') {
-    const html = renderSessionDetail();
-    if (html) {
-      wrap.classList.remove('history-grid');
-      wrap.innerHTML = html;
-      return;
-    }
-    historyView.mode = 'list';  // session vanished (e.g. history reimported)
-  }
-  wrap.classList.add('history-grid');
-  if (history.length === 0 && !inSession()) {
-    wrap.innerHTML = '<div class="empty-history" style="grid-column:1/-1;">No sessions yet. Start your first one to see it here.</div>';
-    return;
-  }
-  wrap.innerHTML = `<div>${renderCalendar()}</div><div>${renderSessionList()}</div>`;
-}
-
-// Past sessions plus the in-progress one, in a single shape so the list and the
-// detail view can treat "today, still going" like any other workout.
+// Past sessions plus the in-progress one, in a single shape so "today, still going" is
+// treated like any other workout. Newest first.
 function allSessionEntries() {
   const entries = history.map(s => ({ key: String(s.startTime), active: false, session: s }));
   if (inSession() && STATE.sessionStart) {
@@ -40,41 +24,284 @@ function allSessionEntries() {
       session: setCoreNote({
         startTime: STATE.sessionStart,
         duration: Math.floor((Date.now() - STATE.sessionStart) / 1000),
-        name: STATE.sessionName,
+        name: STATE.sessionName || 'Current session',
         notes: STATE.sessionNotes,
         sets: STATE.setsThisSession,
       }, STATE.sessionCore),
     });
   }
-  return entries;
+  return entries.sort((a, b) => b.session.startTime - a.session.startTime);
 }
 
-function openSessionDetail(key) {
-  historyView.mode = 'detail';
-  historyView.sessionKey = String(key);
-  historyView.editing = false;
-  renderHistory();
+function isInFocus(entry) {
+  const { focus } = historyView;
+  if (!focus) return true;
+  return focus.core ? !!coreNote(entry.session) : entry.lifts.has(focus.lift);
 }
-function backToHistoryList() {
+
+function renderHistory({ toTop = false } = {}) {
+  const main = document.getElementById('history-main');
+  const side = document.getElementById('history-side');
+  const scrolled = main.scrollTop;
+  jumpedTo = null;
+  hideHistoryTip();
+  document.getElementById('history-range').innerHTML = segmentedHtml('range', HISTORY_RANGES, historyView.weeks);
+
+  const all = allSessionEntries();
+  if (all.length === 0) {
+    side.innerHTML = '';
+    main.innerHTML = '<div class="empty-history">No sessions yet. Start your first one to see it here.</div>';
+    return;
+  }
+  const exercises = measureLifts(all);
+  const oldest = all[all.length - 1].session.startTime;
+  const from = historyView.weeks ? weeksBefore(Date.now(), historyView.weeks - 1) : oldest;
+  const ranged = all.filter(e => e.session.startTime >= from);
+  const listed = ranged.filter(isInFocus);
+
+  const { focus } = historyView;
+  let top;
+  if (!focus) top = overviewHtml(ranged, exercises, from);
+  else if (focus.core) top = coreProgressHtml(listed, from);
+  else top = liftProgressHtml(listed, all, exercises, from, main);
+  main.innerHTML = top + sessionListHtml(listed, exercises);
+  side.innerHTML = `<div id="history-calendar"></div>${focus ? '' : historyTotalsHtml(ranged, from)}`;
+  main.scrollTop = toTop ? 0 : scrolled;
+  syncCalendar();
+}
+
+function segmentedHtml(action, options, current) {
+  return options.map(([value, text]) =>
+    `<button data-history="${action}" data-value="${value}" aria-pressed="${value === current}">${text}</button>`).join('');
+}
+function statHtml(value, label) {
+  return `<div class="stat"><div class="num">${escapeHtml(value)}</div><div class="lbl">${escapeHtml(label)}</div></div>`;
+}
+function historyTotalsHtml(entries, from) {
+  const oldest = entries.length ? entries[entries.length - 1].session.startTime : Date.now();
+  const weeks = Math.max(1, (Date.now() - Math.max(from, oldest)) / (7 * DAY_MS));
+  const seconds = entries.reduce((sum, e) => sum + (Number(e.session.duration) || 0), 0);
+  return `<div class="history-totals">
+    ${statHtml(entries.length, `${entries.length === 1 ? 'session' : 'sessions'}, ${(entries.length / weeks).toFixed(1)} a week`)}
+    ${statHtml(fmtDuration(seconds), 'total time')}
+    ${statHtml(`${entries.filter(e => coreNote(e.session)).length} of ${entries.length}`, 'with core')}
+  </div>`;
+}
+
+// ---- Top of the page: everything, one exercise, or core ----
+function overviewHtml(ranged, exercises, from) {
+  // One-offs stay out of the way unless they're all there is
+  const regular = exercises.filter(x => x.days.size > 1);
+  const shown = historyView.moreLifts || regular.length === 0 ? exercises : regular;
+  const rows = shown.map(x => ({ name: x.name, action: 'lift', value: x.name, unit: 'set', count: e => e.lifts.get(x.name)?.sets.length || 0 }));
+  if (allSessionEntries().some(e => coreNote(e.session))) rows.push({ name: 'Core', action: 'core', unit: 'session', count: e => (coreNote(e.session) ? 1 : 0) });
+  const hidden = exercises.length - shown.length;
+  return `
+    <div class="phone-totals">${historyTotalsHtml(ranged, from)}</div>
+    <div class="history-caption">Sets each week, brighter for more. Pick one to see its progress.</div>
+    ${weekGridHtml(ranged, rows, from)}
+    ${hidden > 0 ? `<button class="history-link" data-history="more">Show ${hidden} more</button>` : ''}
+  `;
+}
+function focusHeadHtml(name, extra = '') {
+  return `<div class="focus-head"><button class="history-btn" id="history-back" data-history="everything">&larr; Everything</button><h2>${escapeHtml(name)}</h2>${extra}</div>`;
+}
+function coreProgressHtml(listed, from) {
+  const kinds = new Map();
+  listed.forEach(e => coreKinds(e.session).forEach(k => kinds.set(k, (kinds.get(k) || 0) + 1)));
+  const top = [...kinds].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const rows = top.map(([kind]) => ({ name: kind, unit: 'session', count: e => (coreKinds(e.session).includes(kind) ? 1 : 0) }));
+  return `
+    ${focusHeadHtml('Core')}
+    <div class="stat-tiles">${top.slice(0, 3).map(([kind, n]) => statHtml(`${n}×`, kind)).join('')}</div>
+    ${rows.length ? `<div class="history-caption">Sessions each week</div>${weekGridHtml(listed, rows, from)}` : ''}
+  `;
+}
+function liftProgressHtml(listed, all, exercises, from, main) {
+  const name = historyView.focus.lift;
+  const bodyweight = exercises.find(x => x.name === name)?.bodyweight;
+  const byBest = historyView.metric === 'best';
+  const ever = all.filter(e => e.lifts.has(name)); // newest first
+  const latest = ever[0];
+  const record = ever.reduce((a, b) => (b.lifts.get(name).score >= a.lifts.get(name).score ? b : a));
+  const best = e => setText(e.lifts.get(name).best, bodyweight);
+
+  let caption;
+  if (bodyweight) caption = byBest ? 'Most reps in one set, each session' : 'Reps added up for each session';
+  else caption = byBest ? `Best set each session, as an estimated one-rep max (${SETTINGS.unit}), so extra reps count too` : `Weight × reps, added up for each session (${SETTINGS.unit})`;
+  const points = [...listed].reverse().map(e => {
+    const lift = e.lifts.get(name);
+    return {
+      time: e.session.startTime,
+      value: byBest ? lift.score : lift.total,
+      label: byBest ? best(e) : `${lift.total.toLocaleString()} ${bodyweight ? 'reps' : SETTINGS.unit}`,
+      detail: lift.sets.map(s => setText(s, bodyweight).replaceAll(' ', '\u00a0')).join(', '), // don't wrap inside a set
+    };
+  });
+  const width = Math.max(280, main.clientWidth - parseFloat(getComputedStyle(main).paddingLeft) - parseFloat(getComputedStyle(main).paddingRight));
+  const metrics = [['best', 'Best set'], ['total', bodyweight ? 'Total reps' : 'Total weight']];
+  return `
+    ${focusHeadHtml(name, `<div class="seg-group" role="group" aria-label="Measure">${segmentedHtml('metric', metrics, historyView.metric)}</div>`)}
+    <div class="stat-tiles">
+      ${statHtml(best(latest), `last time, ${shortDate(latest.session.startTime)}`)}
+      ${statHtml(best(record), `all-time best, ${shortDate(record.session.startTime)}`)}
+      ${statHtml(listed.length, `${listed.length === 1 ? 'session' : 'sessions'} in ${historyView.weeks ? 'this range' : 'all'}`)}
+    </div>
+    ${points.length ? `<div class="history-caption">${caption}</div>${progressChartHtml(points, { width, from, title: `${name}: ${caption}`, zeroBased: !byBest })}` : ''}
+  `;
+}
+
+// ---- Sessions ----
+function sessionListHtml(listed, exercises) {
+  if (listed.length === 0) {
+    const what = historyView.focus ? `No ${historyView.focus.core ? 'core' : historyView.focus.lift}` : 'No sessions';
+    return `<div class="empty-history">${escapeHtml(what)} in this range.</div>`;
+  }
+  let month = null;
+  return listed.map((entry, i) => {
+    const start = new Date(entry.session.startTime);
+    const newer = listed[i - 1];
+    const gap = newer && !historyView.focus ? (newer.session.startTime - entry.session.startTime) / DAY_MS : 0;
+    let html = gap > GAP_NOTE_DAYS ? `<div class="gap-note">${plural(Math.round(gap / 7), 'week')} off</div>` : '';
+    const thisMonth = `${start.getFullYear()}-${start.getMonth()}`;
+    if (thisMonth !== month) {
+      month = thisMonth;
+      // Phones show the calendar here, since there's no room beside the list
+      html += `<div class="month-title">${monthTitle(start)}</div><div class="month-calendar" data-month="${monthTitle(start)}">${calendarHtml(start, listed)}</div>`;
+    }
+    return html + sessionCardHtml(entry, exercises);
+  }).join('');
+}
+
+function sessionCardHtml(entry, exercises) {
+  const s = entry.session;
+  const { focus } = historyView;
+  const open = historyView.openKey === entry.key;
+  const isBodyweight = name => exercises.find(x => x.name === name).bodyweight;
+  let body = '';
+  if (open) {
+    body = `<div class="session-card-detail">${sessionDetailHtml(entry, isBodyweight)}</div>`;
+  } else {
+    const lifts = [...entry.lifts].filter(([name]) => !focus || focus.lift === name);
+    body = `
+      ${lifts.length ? `<div class="lifts ${focus ? 'one' : ''}">${lifts.map(([name, lift]) => liftHtml(name, lift, isBodyweight(name))).join('')}</div>` : ''}
+      ${!focus || focus.core ? coreLineHtml(s) : ''}
+      ${s.notes && !focus && !coreNote(s) ? `<div class="session-card-note">"${escapeHtml(s.notes)}"</div>` : ''}
+    `;
+  }
+  return `
+    <article class="session-card ${entry.active ? 'active' : ''}" data-key="${escapeHtml(entry.key)}" data-start="${Number(s.startTime)}">
+      <button class="session-card-head" data-history="toggle" data-value="${escapeHtml(entry.key)}" aria-expanded="${open}">
+        <span class="session-card-date">${sessionDate(s.startTime)}</span>
+        <span class="session-card-name">${escapeHtml(s.name || 'Untitled')}</span>
+        <span class="session-card-dur">${entry.active ? 'IN PROGRESS' : fmtDuration(Number(s.duration) || 0)}</span>
+      </button>
+      ${body}
+    </article>
+  `;
+}
+function liftHtml(name, lift, bodyweight) {
+  const focused = !!historyView.focus;
+  const [mark, meaning] = { 1: ['▲', 'Better than last time'], 0: ['=', 'Same as last time'], '-1': ['▼', 'Lower than last time'] }[lift.trend] ?? ['', ''];
+  const sets = focused ? lift.sets.map(s => `<span>${setText(s, bodyweight)}</span>`).join(' ') : setText(lift.best, bodyweight);
+  return `
+    <div class="lift">
+      ${focused ? `<span class="lift-name">${plural(lift.sets.length, 'set')}</span>` : `<button class="lift-name" data-history="lift" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>`}
+      ${lift.isBest ? '<span class="best-yet">Best yet</span>' : ''}
+      <span class="lift-sets">${sets}</span>
+      <span class="lift-trend ${lift.trend > 0 ? 'up' : ''}" title="${meaning}" ${meaning ? `role="img" aria-label="${meaning}"` : ''}>${mark}</span>
+    </div>
+  `;
+}
+function coreLineHtml(s) {
+  const note = coreNote(s);
+  return note ? `<div class="core-line"><span class="core-tag">Core</span>${escapeHtml(note)}</div>` : '';
+}
+
+// An open card: every set and the rest after it, then core and notes
+function sessionDetailHtml(entry, isBodyweight) {
+  const s = entry.session;
+  const start = new Date(s.startTime);
+  const groups = [...entry.lifts].map(([name, lift]) => {
+    const sets = s.sets.filter(set => String(set.exercise || '—') === name);
+    return `
+      <div class="detail-group">
+        <div class="detail-group-head">
+          <button class="detail-group-name" data-history="lift" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>
+          <span class="detail-group-meta">${plural(sets.length, 'set')}${isBodyweight(name) ? '' : ` · ${lift.total.toLocaleString()} ${SETTINGS.unit}`}</span>
+        </div>
+        ${sets.map(set => `
+          <div class="detail-set">
+            <span>${escapeHtml(set.weight ?? '—')} × ${escapeHtml(set.reps ?? '—')}</span>
+            <span class="detail-set-rest">${set.restAfter ? `rest ${fmtTime(Number(set.restAfter))}` : '—'}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }).join('');
+  return `
+    <div class="detail-date">Started ${start.toLocaleTimeString('default', { hour: 'numeric', minute: '2-digit' })}</div>
+    <div class="detail-groups">${groups || '<div class="empty-history">No sets were logged in this session.</div>'}</div>
+    ${historyView.editing && !entry.active ? sessionEditHtml(s) : sessionNotesHtml(s, entry.active)}
+  `;
+}
+function sessionNotesHtml(s, active) {
+  const hasText = coreNote(s) || s.notes;
+  return `
+    ${coreLineHtml(s)}
+    ${s.notes ? `<div class="detail-notes">"${escapeHtml(s.notes)}"</div>` : ''}
+    ${active ? '' : `
+      <div class="detail-actions">
+        <button class="history-btn detail-edit" data-history="edit">${hasText ? 'Edit core and notes' : 'Add core or notes'}</button>
+        <button class="history-btn detail-delete" data-history="delete">Delete session</button>
+      </div>
+    `}
+  `;
+}
+function sessionEditHtml(s) {
+  return `
+    <div class="detail-form">
+      <div class="modal-section">${coreFieldHtml('edit-core', 'edit-notes', coreNote(s))}</div>
+      <div class="modal-section-label">Notes</div>
+      <textarea id="edit-notes" class="modal-textarea">${escapeHtml(s.notes || '')}</textarea>
+      <div class="modal-actions">
+        <button class="modal-btn secondary" data-history="cancel">Cancel</button>
+        <button class="modal-btn primary" data-history="save">Save</button>
+      </div>
+    </div>
+  `;
+}
+
+// ---- Changing what's shown ----
+function cardFor(key) {
+  return [...document.querySelectorAll('#history-main .session-card')].find(c => c.dataset.key === key);
+}
+function toggleSession(key) {
   keepSessionEdit();
-  historyView.mode = 'list';
-  historyView.sessionKey = null;
+  historyView.openKey = historyView.openKey === key ? null : key;
   renderHistory();
+  const card = cardFor(key);
+  card.querySelector('.session-card-head').focus({ preventScroll: true });
+  card.scrollIntoView({ block: 'nearest' });
 }
+function focusHistory(focus) {
+  keepSessionEdit();
+  historyView.focus = focus;
+  historyView.openKey = null;
+  renderHistory({ toTop: true });
+  document.getElementById('history-back')?.focus({ preventScroll: true });
+}
+function openSessionEntry() { return history.find(s => String(s.startTime) === historyView.openKey); }
 function editSession() {
   historyView.editing = true;
   renderHistory();
   document.querySelector('.detail-form .modal-actions').scrollIntoView({ block: 'nearest' });
 }
-function cancelSessionEdit() {
-  historyView.editing = false;
-  renderHistory();
-}
-// Also runs when History closes or goes back mid-edit, so typed text isn't lost
+// Also runs when History closes or moves on mid-edit, so typed text isn't lost
 function keepSessionEdit() {
   if (!historyView.editing) return;
   historyView.editing = false;
-  const session = history.find(s => String(s.startTime) === historyView.sessionKey);
+  const session = openSessionEntry();
   if (!session) return;
   session.notes = document.getElementById('edit-notes').value;
   setCoreNote(session, coreFieldValue('edit-core'));
@@ -86,239 +313,132 @@ function saveSessionEdit() {
   renderHistory();
 }
 function deleteSession() {
-  const session = history.find(s => String(s.startTime) === historyView.sessionKey);
+  const session = openSessionEntry();
   if (!session) return;
   const day = new Date(session.startTime).toLocaleDateString('default', { month: 'long', day: 'numeric' });
   if (!confirm(`Delete "${session.name || 'Untitled'}" from ${day}, with its ${plural(session.sets.length, 'set')}? This can't be undone.`)) return;
   history = history.filter(s => s !== session);
   saveHistory();
-  backToHistoryList();
-}
-function clearDayFilter() {
-  historyView.dayFilter = null;
+  historyView.openKey = null;
+  // The exercise may have gone with it
+  const { focus } = historyView;
+  if (focus?.lift && !history.some(s => s.sets.some(x => String(x.exercise || '—') === focus.lift))) historyView.focus = null;
   renderHistory();
 }
-function openDay(day) {
-  const onDay = allSessionEntries().filter(e => sameDay(e.session.startTime, day, calMonth, calYear));
-  if (onDay.length === 1) { openSessionDetail(onDay[0].key); return; }
-  historyView.dayFilter = { day, month: calMonth, year: calYear };
-  historyView.mode = 'list';
-  renderHistory();
-}
-function sameDay(ts, day, month, year) {
-  const d = new Date(ts);
-  return d.getDate() === day && d.getMonth() === month && d.getFullYear() === year;
-}
 
-function renderSessionDetail() {
-  const entry = allSessionEntries().find(e => e.key === historyView.sessionKey);
-  if (!entry) return null;
-  const s = entry.session;
-  const d = new Date(s.startTime);
-
-  // Group by exercise, keeping the order each exercise was first performed
-  const groups = [];
-  const byName = new Map();
-  s.sets.forEach(set => {
-    const name = set.exercise || '—';
-    if (!byName.has(name)) { const g = { name, sets: [] }; byName.set(name, g); groups.push(g); }
-    byName.get(name).sets.push(set);
+const HISTORY_ACTIONS = {
+  range: value => { keepSessionEdit(); historyView.weeks = Number(value); renderHistory({ toTop: true }); },
+  metric: value => { keepSessionEdit(); historyView.metric = value; renderHistory(); },
+  lift: value => focusHistory({ lift: value }),
+  core: () => focusHistory({ core: true }),
+  everything: () => focusHistory(null),
+  more: () => { keepSessionEdit(); historyView.moreLifts = true; renderHistory(); },
+  toggle: toggleSession,
+  day: value => scrollToCard(c => dayKey(Number(c.dataset.start)) === value),
+  month: value => scrollToCard(c => c.dataset.start === value),
+  edit: editSession,
+  cancel: () => { historyView.editing = false; renderHistory(); },
+  save: saveSessionEdit,
+  delete: deleteSession,
+};
+(() => {
+  const modal = document.getElementById('history-modal');
+  const main = document.getElementById('history-main');
+  modal.addEventListener('click', e => {
+    const target = e.target.closest('[data-history]');
+    if (target) { HISTORY_ACTIONS[target.dataset.history](target.dataset.value); return; }
+    const chart = e.target.closest('.progress-chart');
+    if (chart) { const { time } = nearestSpot(chart, e.clientX); scrollToCard(c => Number(c.dataset.start) === time); return; }
+    // The rest of a closed card opens it too
+    const card = e.target.closest('.session-card');
+    if (card && !e.target.closest('.session-card-detail')) toggleSession(card.dataset.key);
   });
+  main.addEventListener('pointermove', trackHistoryTip);
+  main.addEventListener('pointerleave', hideHistoryTip);
+  // Scrolling by hand lets the calendar follow the list again after a jump
+  ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach(type => main.addEventListener(type, () => { jumpedTo = null; }, { passive: true }));
+  main.addEventListener('scroll', () => { hideHistoryTip(); syncCalendar(); }, { passive: true });
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === width) return; // a phone's keyboard only changes the height
+    width = window.innerWidth;
+    if (modal.classList.contains('show') && !historyView.editing) renderHistory();
+  });
+})();
 
-  const volOf = (sets) => sets.reduce((sum, x) => sum + ((x.weight || 0) * (x.reps || 0)), 0);
-  const totalVol = volOf(s.sets);
-
-  const groupsHtml = groups.map(g => {
-    const gVol = volOf(g.sets);
-    const rows = g.sets.map(set => `
-      <div class="detail-set">
-        <span>${set.weight != null ? escapeHtml(String(set.weight)) : '—'} × ${set.reps ?? '—'}</span>
-        <span class="detail-set-rest">${set.restAfter ? `rest ${fmtTime(set.restAfter)}` : '—'}</span>
-      </div>
-    `).join('');
-    return `
-      <div class="detail-group">
-        <div class="detail-group-head">
-          <span class="detail-group-name">${escapeHtml(g.name)}</span>
-          <span class="detail-group-meta">${plural(g.sets.length, 'set')}${gVol > 0 ? ` · ${gVol.toLocaleString()} ${SETTINGS.unit}` : ''}</span>
-        </div>
-        ${rows}
-      </div>
-    `;
-  }).join('');
-
-  return `
-    <div class="detail-head">
-      <button class="detail-back" onclick="backToHistoryList()">&larr; Back</button>
-      <span class="detail-title">${escapeHtml(s.name || 'Untitled')}</span>
-      <span class="detail-dur">${entry.active ? 'IN PROGRESS' : fmtTimeLong(s.duration)}</span>
-    </div>
-    <div class="detail-date">${d.toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · started ${d.toLocaleTimeString('default', { hour: 'numeric', minute: '2-digit' })}</div>
-    <div class="detail-groups">
-      ${groupsHtml || '<div class="empty-history">No sets were logged in this session.</div>'}
-    </div>
-    ${historyView.editing && !entry.active ? sessionEditHtml(s) : sessionNotesHtml(s, entry.active)}
-    <div class="detail-totals">${plural(s.sets.length, 'set')} · ${plural(groups.length, 'exercise')}${totalVol > 0 ? ` · ${totalVol.toLocaleString()} ${SETTINGS.unit} total volume` : ''}</div>
-  `;
-}
-
-function coreLineHtml(s) {
-  const note = coreNote(s);
-  return note ? `<div class="core-line"><span class="core-tag">Core</span>${escapeHtml(note)}</div>` : '';
-}
-function sessionNotesHtml(s, active) {
-  const hasText = coreNote(s) || s.notes;
-  return `
-    ${coreLineHtml(s)}
-    ${s.notes ? `<div class="detail-notes">"${escapeHtml(s.notes)}"</div>` : ''}
-    ${active ? '' : `
-      <div class="detail-actions">
-        <button class="detail-edit" onclick="editSession()">${hasText ? 'Edit core and notes' : 'Add core or notes'}</button>
-        <button class="detail-delete" onclick="deleteSession()">Delete session</button>
-      </div>
-    `}
-  `;
-}
-function sessionEditHtml(s) {
-  return `
-    <div class="detail-form">
-      <div id="edit-core-field" class="modal-section">${coreFieldHtml('edit-core', 'edit-notes', coreNote(s))}</div>
-      <div class="modal-section-label">Notes</div>
-      <textarea id="edit-notes" class="modal-textarea">${escapeHtml(s.notes || '')}</textarea>
-      <div class="modal-actions">
-        <button class="modal-btn secondary" onclick="cancelSessionEdit()">Cancel</button>
-        <button class="modal-btn primary" onclick="saveSessionEdit()">Save</button>
-      </div>
-    </div>
-  `;
-}
-
-let calMonth = new Date().getMonth();
-let calYear = new Date().getFullYear();
-
-function renderCalendar() {
-  const monthName = new Date(calYear, calMonth).toLocaleString('default', { month: 'long', year: 'numeric' });
-  const firstDay = new Date(calYear, calMonth, 1).getDay();
-  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-  const today = new Date();
-  const isToday = (d) => d === today.getDate() && calMonth === today.getMonth() && calYear === today.getFullYear();
-
-  const workedDays = new Set(
-    history
-      .filter(s => { const d = new Date(s.startTime); return d.getMonth() === calMonth && d.getFullYear() === calYear; })
-      .map(s => new Date(s.startTime).getDate())
-  );
-  if (inSession() && new Date(STATE.sessionStart).getMonth() === calMonth && new Date(STATE.sessionStart).getFullYear() === calYear) {
-    workedDays.add(new Date(STATE.sessionStart).getDate());
+// ---- Calendar ----
+function monthTitle(date) { return date.toLocaleDateString('default', { month: 'long', year: 'numeric' }); }
+function calendarHtml(date, entries) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const today = dayKey(Date.now());
+  const worked = new Set(entries.map(e => dayKey(e.session.startTime)));
+  let cells = 'SMTWTFS'.split('').map(d => `<div class="cal-dow">${d}</div>`).join('');
+  cells += '<div></div>'.repeat(new Date(year, month, 1).getDay());
+  for (let d = 1; d <= new Date(year, month + 1, 0).getDate(); d++) {
+    const key = dayKey(new Date(year, month, d));
+    const cls = `cal-day ${key === today ? 'today' : ''}`;
+    cells += worked.has(key)
+      ? `<button class="${cls} worked" data-history="day" data-value="${key}" title="Go to this day">${d}</button>`
+      : `<div class="${cls}">${d}</div>`;
   }
+  return `<div class="cal-grid">${cells}</div>`;
+}
 
-  const coreDays = new Set(
-    allSessionEntries()
-      .filter(e => coreNote(e.session))
-      .map(e => new Date(e.session.startTime))
-      .filter(d => d.getMonth() === calMonth && d.getFullYear() === calYear)
-      .map(d => d.getDate())
-  );
-
-  const monthSessions = history.filter(s => { const d = new Date(s.startTime); return d.getMonth() === calMonth && d.getFullYear() === calYear; });
-  const totalSec = monthSessions.reduce((sum, s) => sum + (s.duration || 0), 0);
-
-  const f = historyView.dayFilter;
-  let cells = '';
-  for (let i = 0; i < firstDay; i++) cells += `<div class="cal-day empty"></div>`;
-  for (let d = 1; d <= daysInMonth; d++) {
-    const cls = ['cal-day'];
-    const worked = workedDays.has(d);
-    if (worked) cls.push('worked');
-    if (coreDays.has(d)) cls.push('core');
-    if (isToday(d)) cls.push('today');
-    if (f && f.day === d && f.month === calMonth && f.year === calYear) cls.push('selected');
-    const click = worked ? ` onclick="openDay(${d})" title="View this day"` : '';
-    cells += `<div class="${cls.join(' ')}"${click}>${d}</div>`;
+// The calendar beside the list follows whichever session is at the top of it, or the one just
+// jumped to, which can't reach the top if it's near the end of the list
+let jumpedTo = null; // a card's data-start
+function syncCalendar() {
+  const box = document.getElementById('history-calendar');
+  if (!box) return;
+  const main = document.getElementById('history-main');
+  const cards = [...main.querySelectorAll('.session-card')];
+  const line = main.getBoundingClientRect().top + 60;
+  const atEnd = main.scrollTop > 0 && main.scrollTop + main.clientHeight >= main.scrollHeight - 2;
+  const current = cards.find(c => c.dataset.start === jumpedTo)
+    ?? (atEnd ? cards[cards.length - 1] : cards.find(c => c.getBoundingClientRect().bottom > line));
+  const date = current ? new Date(Number(current.dataset.start)) : new Date();
+  const month = monthTitle(date);
+  if (box.dataset.month !== month) {
+    box.dataset.month = month;
+    const entries = cards.map(c => ({ session: { startTime: Number(c.dataset.start) } }));
+    // Earlier and Later go to the newest session of the next month that has any
+    const months = cards.map(c => monthTitle(new Date(Number(c.dataset.start))));
+    const first = months.indexOf(month);
+    const older = cards[months.lastIndexOf(month) + 1];
+    const newer = first > 0 ? cards[months.indexOf(months[first - 1])] : null;
+    const nav = (card, text, label) => `<button class="history-btn" data-history="month" data-value="${card?.dataset.start ?? ''}" aria-label="${label}" ${card ? '' : 'disabled'}>${text}</button>`;
+    box.innerHTML = `<div class="month-header"><div class="month-name">${month}</div><div class="month-nav">${nav(older, '&lt;', 'Earlier')}${nav(newer, '&gt;', 'Later')}</div></div>${calendarHtml(date, entries)}`;
   }
-
-  return `
-    <div class="month-header">
-      <div class="month-name">${monthName}</div>
-      <div class="month-nav">
-        <button onclick="navMonth(-1)">&lt;</button>
-        <button onclick="navMonth(1)">&gt;</button>
-      </div>
-    </div>
-    <div class="cal-grid">
-      <div class="cal-dow">S</div><div class="cal-dow">M</div><div class="cal-dow">T</div><div class="cal-dow">W</div><div class="cal-dow">T</div><div class="cal-dow">F</div><div class="cal-dow">S</div>
-      ${cells}
-    </div>
-    <div class="month-stats">
-      <div class="stat"><div class="num">${monthSessions.length}</div><div class="lbl">sessions</div></div>
-      <div class="stat"><div class="num">${fmtTimeLong(totalSec)}</div><div class="lbl">total time</div></div>
-      <div class="stat"><div class="num">${monthSessions.filter(coreNote).length} / ${monthSessions.length}</div><div class="lbl">with core</div></div>
-    </div>
-  `;
+  const day = main.scrollTop > 40 && current ? dayKey(date) : null;
+  box.querySelectorAll('.cal-day.worked').forEach(b => b.classList.toggle('current', b.dataset.value === day));
+}
+function scrollToCard(matches) {
+  const card = [...document.querySelectorAll('#history-main .session-card')].find(matches);
+  if (!card) return;
+  const main = document.getElementById('history-main');
+  jumpedTo = card.dataset.start;
+  main.scrollTo({ top: main.scrollTop + card.getBoundingClientRect().top - main.getBoundingClientRect().top - 40, behavior: 'smooth' });
 }
 
-function navMonth(delta) {
-  calMonth += delta;
-  if (calMonth < 0) { calMonth = 11; calYear--; }
-  if (calMonth > 11) { calMonth = 0; calYear++; }
-  historyView.dayFilter = null;  // the filter is scoped to a month; don't carry it across
-  renderHistory();
-}
-
+// ---- Dates ----
 // Counts midnights passed, not 24-hour periods. Rounding covers the 23- and 25-hour
 // days when the clocks change.
 function calendarDaysAgo(date) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  return Math.round((today - day) / (1000 * 60 * 60 * 24));
+  return Math.round((today - day) / DAY_MS);
 }
-
-function renderSessionList() {
-  const f = historyView.dayFilter;
-  let items = [];
-  if (inSession() && (!f || sameDay(STATE.sessionStart, f.day, f.month, f.year))) {
-    const dur = Math.floor((Date.now() - STATE.sessionStart) / 1000);
-    const totalSets = STATE.setsThisSession.length;
-    const exercises = new Set(STATE.setsThisSession.map(s => s.exercise)).size;
-    items.push(`
-      <div class="session-card active clickable" onclick="openSessionDetail('current')" title="View sets">
-        <div class="session-card-head">
-          <span class="session-card-name">${escapeHtml(STATE.sessionName || 'Current session')}</span>
-          <span class="session-card-dur">IN PROGRESS</span>
-        </div>
-        <div class="session-card-meta">${plural(exercises, 'exercise')} · ${plural(totalSets, 'set')} · ${fmtTimeLong(dur)}</div>
-        ${coreLineHtml({ core: { note: STATE.sessionCore } })}
-      </div>
-    `);
-  }
-  let sorted = [...history].sort((a,b) => b.startTime - a.startTime);
-  sorted = f ? sorted.filter(s => sameDay(s.startTime, f.day, f.month, f.year)) : sorted.slice(0, 20);
-  items = items.concat(sorted.map(s => {
-    const d = new Date(s.startTime);
-    let dateStr;
-    const diffDays = calendarDaysAgo(d);
-    if (diffDays === 0) dateStr = 'Today';
-    else if (diffDays === 1) dateStr = 'Yesterday';
-    else if (diffDays < 7) dateStr = d.toLocaleDateString('default', { weekday: 'long' });
-    else dateStr = d.toLocaleDateString('default', { month: 'short', day: 'numeric' });
-    const exCount = new Set(s.sets.map(x => x.exercise)).size;
-    const totalVol = s.sets.reduce((sum, x) => sum + ((x.weight || 0) * (x.reps || 0)), 0);
-    return `
-      <div class="session-card clickable" onclick="openSessionDetail(${s.startTime})" title="View sets">
-        <div class="session-card-head">
-          <span class="session-card-name">${dateStr} · ${escapeHtml(s.name || 'Untitled')}</span>
-          <span class="session-card-dur">${fmtTimeLong(s.duration)}</span>
-        </div>
-        <div class="session-card-meta">${plural(exCount, 'exercise')} · ${plural(s.sets.length, 'set')}${totalVol > 0 ? ` · ${totalVol.toLocaleString()} ${SETTINGS.unit}` : ''}</div>
-        ${coreLineHtml(s)}
-        ${s.notes ? `<div class="session-card-note">"${escapeHtml(s.notes)}"</div>` : ''}
-      </div>
-    `;
-  }));
-  const head = f
-    ? `<div class="list-head"><button class="detail-back" onclick="clearDayFilter()">&larr; All</button><span>${new Date(f.year, f.month, f.day).toLocaleDateString('default', { weekday: 'long', month: 'short', day: 'numeric' })}</span></div>`
-    : `<div class="list-head">Recent sessions</div>`;
-  const empty = f ? 'No sessions on this day.' : 'No sessions yet.';
-  return `${head}<div class="session-list">${items.join('') || `<div class="empty-history">${empty}</div>`}</div>`;
+function shortDate(ts) {
+  const d = new Date(ts);
+  const thisYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('default', { month: 'short', day: 'numeric', ...(thisYear ? {} : { year: 'numeric' }) });
+}
+function sessionDate(ts) {
+  const d = new Date(ts);
+  const ago = calendarDaysAgo(d);
+  if (ago === 0) return 'Today';
+  if (ago === 1) return 'Yesterday';
+  return `${d.toLocaleDateString('default', { weekday: 'short' })}, ${shortDate(ts)}`;
 }

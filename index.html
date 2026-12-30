@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
   Generated file: do not edit. Change the files in src/, then run: npm run build
-  Version: 1.4.0
-  Source hash: 4f73d0d77f5cbdc61b61fd7e2e8ce5dd02a281c592577a19085b2018b884da7e
+  Version: 1.5.0
+  Source hash: 4986685d2a7e07331fe45e8a2f6ce9f9aacf984ee287112bc13e5445bcacbc77
 -->
 <html lang="en">
 <head>
@@ -653,139 +653,148 @@
     font-weight: 500;
   }
 
-  /* History */
-  .history-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 28px;
-  }
-  .month-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 14px;
-  }
-  .month-name { font-weight: 500; font-size: 16px; }
-  .month-nav { display: flex; gap: 4px; }
-  .month-nav button {
-    background: var(--bg-card);
-    color: var(--text-muted);
-    padding: 4px 8px;
-    border-radius: 6px;
-    font-size: 12px;
-  }
-  .month-nav button:hover { background: var(--bg-card-hover); color: var(--text); }
-  .cal-grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-    text-align: center;
-  }
-  .cal-dow { font-size: 11px; color: var(--text-dim); padding: 4px 0; }
-  .cal-day {
-    padding: 8px 0;
-    font-size: 13px;
-    color: var(--text-muted);
-    border-radius: 6px;
-  }
-  .cal-day.empty { color: var(--text-faint); }
-  .cal-day.worked { background: rgba(93,202,165,0.2); color: var(--text); }
-  .cal-day.today { border: 1px solid var(--green); }
-  .month-stats {
-    margin-top: 18px;
-    padding: 14px;
-    background: var(--bg-card);
-    border-radius: var(--radius);
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .stat .num { font-size: 22px; font-weight: 500; }
-  .stat .lbl { font-size: 12px; color: var(--text-dim); }
-  .session-list {
+  /* History: the head stays put, the calendar sits beside the list, and only the list scrolls */
+  .modal.history {
+    max-width: 1100px;
+    height: 88vh;
+    max-height: none;
+    padding: 24px 0 0 28px;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+  }
+  .history .modal-header { gap: 14px; margin: 0 28px 16px 0; }
+  .history .modal-title { margin-right: auto; }
+  .history-body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
     gap: 8px;
-    max-height: 480px;
-    overflow-y: auto;
   }
-  .session-card {
-    background: var(--bg-card);
-    padding: 14px;
-    border-radius: var(--radius);
-  }
-  .session-card.active {
-    background: rgba(93,202,165,0.08);
-    border: 1px solid rgba(93,202,165,0.3);
-  }
-  .session-card-head {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 4px;
-  }
-  .session-card-name { font-weight: 500; font-size: 14px; }
-  .session-card-dur { color: var(--text-dim); font-size: 12px; font-family: 'JetBrains Mono', monospace; }
-  .session-card-meta { color: var(--text-muted); font-size: 12px; }
-  .session-card-note { color: var(--text-dim); font-size: 12px; margin-top: 6px; font-style: italic; }
-  .empty-history { color: var(--text-dim); font-size: 14px; text-align: center; padding: 40px; }
-
-  /* History — drill-down into a past session */
-  .session-card.clickable { cursor: pointer; }
-  .session-card.clickable:hover { background: var(--bg-card-hover); }
-  .session-card.active.clickable:hover { background: rgba(93,202,165,0.16); }
-  .cal-day.worked { cursor: pointer; }
-  .cal-day.worked:hover { background: rgba(93,202,165,0.35); }
-  /* inset shadow rather than a border so the day cell doesn't shift when selected */
-  .cal-day.selected { box-shadow: inset 0 0 0 1px var(--blue); }
-
-  .detail-back, .detail-edit, .detail-delete {
+  #history-side { overflow-y: auto; padding: 2px 4px 24px 0; }
+  #history-main { overflow-y: auto; padding: 2px 28px 40px 20px; }
+  .seg-group { display: flex; background: var(--bg-card); border-radius: 8px; padding: 3px; }
+  .seg-group button { padding: 6px 11px; border-radius: 6px; font-size: 13px; color: var(--text-muted); }
+  .seg-group button:hover { color: var(--text); }
+  .seg-group button[aria-pressed="true"] { background: var(--selected); color: var(--text); }
+  .history-btn {
     background: var(--bg-card);
     color: var(--text-muted);
-    padding: 5px 10px;
+    padding: 6px 10px;
     border-radius: 6px;
     font-size: 12px;
     flex-shrink: 0;
   }
-  .detail-back:hover, .detail-edit:hover { background: var(--bg-card-hover); color: var(--text); }
-  .detail-actions { display: flex; justify-content: space-between; margin-top: 14px; }
-  .detail-delete { background: none; color: var(--red); }
-  .detail-delete:hover { background: rgba(225,90,90,0.15); }
-  .list-head {
-    display: flex;
+  .history-btn:hover:not(:disabled) { background: var(--bg-card-hover); color: var(--text); }
+  .history-btn:disabled { opacity: 0.35; cursor: default; }
+  .history-link { color: var(--text-muted); font-size: 12px; padding: 6px; margin: -18px 0 6px; }
+  .history-link:hover { color: var(--text); }
+  .history-caption { color: var(--text-muted); font-size: 13px; margin-bottom: 8px; }
+  .empty-history { color: var(--text-dim); font-size: 14px; text-align: center; padding: 40px; }
+
+  .month-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .month-name { font-weight: 500; font-size: 15px; }
+  .month-nav { display: flex; gap: 4px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
+  .cal-dow { font-size: 11px; color: var(--text-dim); padding: 2px 0; }
+  .cal-day { padding: 6px 0; font-size: 12px; line-height: 16px; color: var(--text-dim); border-radius: 6px; text-align: center; }
+  .cal-day.worked { background: rgba(93,202,165,0.22); color: var(--text); }
+  .cal-day.worked:hover { background: rgba(93,202,165,0.4); }
+  /* inset shadows rather than borders, so the day doesn't shift */
+  .cal-day.today { box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .cal-day.current { box-shadow: inset 0 0 0 2px var(--green); }
+  .stat .num { font-size: 19px; font-weight: 500; line-height: 1.3; }
+  .stat .lbl { font-size: 12px; color: var(--text-dim); }
+  .history-totals { display: grid; gap: 12px; margin-top: 22px; }
+  .phone-totals { display: none; }
+  .stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .stat-tiles .stat { background: var(--bg-card); border-radius: var(--radius); padding: 10px 12px; }
+
+  /* Weekly grid */
+  .week-grid { margin-bottom: 22px; }
+  .week-row {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr) 14px;
     align-items: center;
     gap: 8px;
-    font-weight: 500;
-    font-size: 16px;
-    margin-bottom: 14px;
+    width: 100%;
+    padding: 2px 0 2px 6px;
+    border-radius: 6px;
+    text-align: left;
+    font-size: 13px;
+    color: var(--text-muted);
   }
-  .detail-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  button.week-row:hover { background: var(--bg-card-hover); color: var(--text); }
+  .week-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .week-cells { display: grid; gap: 2px; }
+  .week-cells i { height: 16px; border-radius: 3px; background: rgba(255,255,255,0.04); }
+  .week-cells .level-1 { background: rgba(93,202,165,0.28); }
+  .week-cells .level-2 { background: rgba(93,202,165,0.5); }
+  .week-cells .level-3 { background: rgba(93,202,165,0.75); }
+  .week-cells .level-4 { background: var(--green); }
+  .week-months { font-size: 11px; color: var(--text-dim); height: 18px; }
+  .week-months .week-cells span { white-space: nowrap; }
+  .week-go { opacity: 0.4; }
+  button.week-row:hover .week-go { opacity: 1; }
+
+  /* One exercise */
+  .focus-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+  .focus-head h2 { font-size: 17px; font-weight: 500; margin-right: auto; }
+  .progress-chart { display: block; width: 100%; margin-bottom: 22px; cursor: pointer; }
+  .progress-chart text { font-size: 11px; fill: var(--text-dim); }
+  .progress-chart .chart-label { font-size: 12px; fill: var(--text); }
+  .chart-grid { stroke: var(--border); }
+  .chart-cross { stroke: rgba(255,255,255,0.3); }
+  .chart-line { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart-dot { fill: var(--green); stroke: var(--bg-elev); stroke-width: 2; }
+  #history-tip {
+    position: fixed;
+    z-index: 1;
+    pointer-events: none;
+    max-width: 240px;
+    padding: 8px 10px;
+    background: #262626;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.45;
   }
-  .detail-title { font-weight: 500; font-size: 16px; flex: 1; }
-  .detail-dur { color: var(--text-dim); font-size: 13px; font-family: 'JetBrains Mono', monospace; }
-  .detail-date { color: var(--text-dim); font-size: 12px; margin: 6px 0 16px; }
-  .detail-groups {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    max-height: 420px;
-    overflow-y: auto;
-  }
-  .detail-group {
-    background: var(--bg-card);
-    border-radius: var(--radius);
-    padding: 12px 14px;
-  }
-  .detail-group-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 10px;
-    margin-bottom: 6px;
-  }
-  .detail-group-name { font-weight: 500; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; }
+  #history-tip b { display: block; color: var(--text); font-size: 13px; font-weight: 600; }
+
+  /* Sessions */
+  .month-title { color: var(--text-muted); font-size: 13px; font-weight: 500; margin: 18px 0 8px; }
+  .month-calendar { display: none; }
+  .gap-note { color: var(--text-dim); font-size: 12px; text-align: center; padding: 10px; }
+  .session-card { background: var(--bg-card); border: 1px solid transparent; border-radius: var(--radius); padding: 0 14px 12px; margin-bottom: 8px; cursor: pointer; }
+  .session-card:not(:has(.session-card-detail)):hover { background: var(--bg-card-hover); }
+  .session-card.active { background: rgba(93,202,165,0.08); border-color: rgba(93,202,165,0.3); }
+  .session-card-head { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 12px 0 0; text-align: left; font-size: 14px; }
+  .session-card-date { font-weight: 500; flex-shrink: 0; }
+  .session-card-name { color: var(--text-dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .session-card-dur { color: var(--text-dim); font-size: 12px; margin-left: auto; flex-shrink: 0; }
+  .session-card-note { color: var(--text-dim); font-size: 12px; margin-top: 6px; font-style: italic; }
+  .session-card-detail { cursor: default; }
+  .lifts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 3px 24px; margin-top: 8px; }
+  .lifts.one { grid-template-columns: minmax(0, 1fr); }
+  .lift { display: flex; align-items: baseline; gap: 8px; font-size: 13px; min-width: 0; }
+  .lift-name { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.lift-name:hover, button.detail-group-name:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .lift-sets { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; text-align: right; white-space: nowrap; }
+  .lifts.one .lift-name { flex-shrink: 0; }
+  .lifts.one .lift-sets { white-space: normal; }
+  .lifts.one .lift-sets span { white-space: nowrap; margin-left: 10px; }
+  .lift-trend { width: 12px; flex-shrink: 0; text-align: center; font-size: 10px; color: var(--text-dim); }
+  .lift-trend.up { color: var(--green); }
+  .best-yet { background: rgba(93,202,165,0.18); border-radius: 4px; padding: 1px 6px; font-size: 11px; white-space: nowrap; }
+
+  .detail-date { color: var(--text-dim); font-size: 12px; margin: 4px 0 12px; }
+  .detail-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; align-items: start; }
+  .detail-groups .empty-history { grid-column: 1 / -1; padding: 16px; }
+  .detail-group { background: var(--bg-card); border-radius: var(--radius); padding: 12px 14px; }
+  .detail-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+  .detail-group-name { font-weight: 500; font-size: 13px; text-align: left; }
   .detail-group-meta { color: var(--text-dim); font-size: 12px; white-space: nowrap; }
   .detail-set {
     display: flex;
@@ -798,14 +807,21 @@
   }
   .detail-set + .detail-set { border-top: 1px solid rgba(255,255,255,0.04); }
   .detail-set-rest { color: var(--text-dim); font-size: 12px; }
-  .detail-notes { color: var(--text-dim); font-size: 13px; font-style: italic; margin-top: 14px; }
-  .detail-totals {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid rgba(255,255,255,0.06);
-    color: var(--text-muted);
-    font-size: 12px;
-  }
+  .detail-notes { color: var(--text-dim); font-size: 13px; font-style: italic; margin-top: 12px; }
+  .detail-actions { display: flex; justify-content: space-between; margin-top: 14px; }
+  .detail-delete { background: none; color: var(--red); }
+  .detail-delete:hover:not(:disabled) { background: rgba(225,90,90,0.15); color: var(--red); }
+  .detail-form { margin-top: 18px; }
+
+  /* Filling in core from past notes */
+  .fill-intro { color: var(--text-muted); font-size: 14px; line-height: 1.5; margin-bottom: 14px; }
+  .fill-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 200px); align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .fill-row [type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green); }
+  .fill-row .modal-input { padding: 8px 10px; font-size: 14px; }
+  .fill-note { color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
+  .fill-note b { color: var(--text); font-weight: 500; margin-right: 4px; }
+  .fill-actions { position: sticky; bottom: -32px; margin: 0 -32px -32px; padding: 16px 32px; background: var(--bg-elev); border-top: 1px solid var(--border); }
+  .modal-btn:disabled { opacity: 0.4; cursor: default; }
 
   /* Core workout */
   .core-add { position: relative; }
@@ -829,7 +845,7 @@
   .core-pill:hover { background: var(--bg-card-hover); color: var(--text); }
   .core-pill[aria-pressed="true"] { background: var(--selected); border-color: var(--selected-border); color: var(--text); }
   .core-line { color: var(--text-muted); font-size: 12px; margin-top: 6px; overflow-wrap: anywhere; }
-  .detail-groups + .core-line { margin-top: 14px; font-size: 13px; }
+  .detail-groups + .core-line { margin-top: 12px; font-size: 13px; }
   .core-tag {
     display: inline-block;
     border: 1px solid var(--border-strong);
@@ -841,21 +857,6 @@
     text-transform: uppercase;
     color: var(--text);
   }
-  .detail-form { margin-top: 18px; }
-  /* A dot under the date, so it reads alongside the worked tint and the today border */
-  .cal-day.core { position: relative; }
-  .cal-day.core::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    bottom: 3px;
-    width: 4px;
-    height: 4px;
-    margin-left: -2px;
-    border-radius: 50%;
-    background: var(--green);
-  }
-
   /* Autocomplete */
   .autocomplete-wrap { position: relative; }
   .autocomplete-list {
@@ -1073,12 +1074,28 @@
     .config-zones.tab-weight   .zone:nth-child(2) { display: flex; flex-direction: column; }
     .config-zones.tab-reps     .zone:nth-child(3) { display: flex; flex-direction: column; }
 
-    /* History: calendar over list instead of side-by-side */
     .modal { padding: 22px; }
-    .history-grid { grid-template-columns: 1fr; gap: 22px; }
-    .history-grid > div { min-width: 0; }
-    .session-list { max-height: 320px; }
-    .detail-groups { max-height: 50vh; }
+
+    /* History: nearly the whole screen, with each month's calendar in the list */
+    .modal.history { width: calc(100% - 16px); height: calc(100dvh - 24px); padding: 16px 0 0; }
+    .history .modal-header { margin: 0 14px 12px; gap: 8px; }
+    .history .modal-close { margin-right: -8px; }
+    .history-body { grid-template-columns: minmax(0, 1fr); }
+    #history-side, .month-title { display: none; }
+    #history-main { padding: 2px 14px 32px; }
+    .month-calendar { display: block; margin: 22px 0 14px; }
+    .month-calendar::before { content: attr(data-month); display: block; font-weight: 500; font-size: 15px; margin-bottom: 8px; }
+    .phone-totals { display: block; }
+    .phone-totals .history-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; }
+    .phone-totals .stat { background: var(--bg-card); border-radius: var(--radius); padding: 10px 12px; }
+    .stat .num { font-size: 17px; }
+    .week-row { grid-template-columns: 96px minmax(0, 1fr) 8px; gap: 6px; padding: 5px 0; }
+    .week-cells { gap: 1px; }
+    .week-cells i { height: 18px; }
+    .detail-groups { grid-template-columns: minmax(0, 1fr); }
+    .fill-row { grid-template-columns: 20px minmax(0, 1fr); }
+    .fill-row .modal-input { grid-column: 2; }
+    .fill-actions { bottom: -22px; margin: 0 -22px -22px; padding: 14px 22px; }
 
     /* Zone grid: let rows size to content, bigger touch targets */
     .zone-grid { grid-template-rows: repeat(3, auto) !important; min-height: 196px !important; }
@@ -1122,18 +1139,18 @@
       </span>
     </div>
     <div class="header-right">
-      <button class="header-btn" onclick="openHistory()">
+      <button class="header-btn" onclick="openHistory()" aria-label="History">
         <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
         <span class="btn-label">History</span>
       </button>
-      <button class="header-btn" onclick="openNotes()">
+      <button class="header-btn" onclick="openNotes()" aria-label="Notes">
         <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg>
         <span class="btn-label">Notes</span>
       </button>
-      <button class="header-btn icon-only gear" onclick="openSettings()">
+      <button class="header-btn icon-only gear" onclick="openSettings()" aria-label="Settings">
         <svg class="icon" viewBox="0 0 24 24" style="width:22px;height:22px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
-      <button id="end-btn" class="header-btn end" style="display:none;" onclick="confirmEndSession()">
+      <button id="end-btn" class="header-btn end" style="display:none;" onclick="confirmEndSession()" aria-label="End">
         <svg class="icon" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
         <span class="btn-label">End</span>
       </button>
@@ -1231,6 +1248,7 @@
         <input type="file" id="import-file" style="display:none;" accept=".json" onchange="importData(event)" />
       </div>
       <div style="margin-top:10px;">
+        <button id="fill-core-btn" class="modal-btn secondary" style="width:100%; margin-bottom:10px;" onclick="openFillCore()" hidden></button>
         <button class="modal-btn secondary" style="width:100%; color:var(--red);" onclick="resetSettings()">Reset to defaults</button>
       </div>
     </div>
@@ -1256,13 +1274,18 @@
 
 <!-- HISTORY MODAL -->
 <div id="history-modal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'history-modal')">
-  <div class="modal" style="max-width: 800px;">
+  <div class="modal history">
     <div class="modal-header">
       <div class="modal-title">History</div>
+      <div id="history-range" class="seg-group" role="group" aria-label="Time range"></div>
       <button class="modal-close" onclick="dismissModal('history-modal')" aria-label="Close" title="Close (Esc)">✕</button>
     </div>
-    <div id="history-content" class="history-grid"></div>
+    <div class="history-body">
+      <div id="history-side"></div>
+      <div id="history-main"></div>
+    </div>
   </div>
+  <div id="history-tip" hidden></div>
 </div>
 
 <!-- NOTES MODAL -->
@@ -1277,6 +1300,22 @@
     <textarea id="notes-textarea" class="modal-textarea" style="min-height: 140px;" placeholder="Felt strong today, tweaked left shoulder…"></textarea>
     <div class="modal-actions">
       <button class="modal-btn primary" onclick="saveNotes()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- FILL IN CORE MODAL -->
+<div id="fill-core-modal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'fill-core-modal')">
+  <div class="modal" style="max-width: 640px;">
+    <div class="modal-header">
+      <div class="modal-title">Fill in core</div>
+      <button class="modal-close" onclick="dismissModal('fill-core-modal')" aria-label="Close" title="Close (Esc)">✕</button>
+    </div>
+    <p class="fill-intro">These past notes seem to mention core. Fix any suggestion that's wrong and uncheck the ones to skip. Your notes won't change. You can do this once.</p>
+    <div id="fill-core-list"></div>
+    <div class="modal-actions fill-actions">
+      <button class="modal-btn secondary" onclick="dismissModal('fill-core-modal')">Not now</button>
+      <button id="fill-core-save" class="modal-btn primary" onclick="saveFillCore()"></button>
     </div>
   </div>
 </div>
@@ -1379,8 +1418,8 @@
 <script>
 // Shown in Settings, under Data, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
-const APP_VERSION = '1.4.0';
-const APP_BUILD = '4f73d0d';
+const APP_VERSION = '1.5.0';
+const APP_BUILD = '4986685';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
@@ -1549,6 +1588,10 @@ function fmtTimeLong(seconds) {
   const s = seconds % 60;
   if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
   return `${m}:${String(s).padStart(2,'0')}`;
+}
+function fmtDuration(seconds) {
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 function plural(n, word) { return `${n} ${word}${n === 1 ? '' : 's'}`; }
 function parseTimeStr(str) {
@@ -2216,6 +2259,7 @@ function dismissModal(id) {
 
 function openSettings() {
   renderTargetsList();
+  renderFillCoreButton();
   const active = SETTINGS.globalRest !== null;
   document.getElementById('global-rest-input').value = fmtTime(SETTINGS.globalRest ?? DEFAULT_REST_SECONDS);
   document.getElementById('global-rest-toggle').classList.toggle('on', active);
@@ -2346,6 +2390,12 @@ function coreItems(...notes) {
 }
 function sameCoreItem(a, b) { return a.toLowerCase() === b.toLowerCase(); }
 
+// What kinds of core a session had, without the sets and reps: "Plank 2×45s" is "plank"
+function coreKinds(session) {
+  return coreItems(...coreItems(coreNote(session)).map(item =>
+    item.toLowerCase().replace(/\S*\d\S*|(?<=\s|^)[x×](?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim() || item.toLowerCase()));
+}
+
 function recentCoreItems() {
   const newestFirst = [...history].sort((a, b) => b.startTime - a.startTime);
   return coreItems(...newestFirst.map(coreNote)).slice(0, RECENT_CORE_LIMIT);
@@ -2400,39 +2450,204 @@ function coreFieldValue(id) {
   return coreItems(...done, document.getElementById(id).value).join(', ');
 }
 
+// ============== PROGRESS ==============
+// The numbers behind History: what each session did for each exercise, the weekly grid and
+// the chart. Nothing here is saved. It's worked out from the sessions each time.
+const LINE_BREAK_DAYS = 28;  // the chart's line breaks over a longer gap than this
+const GRID_WEEKS_MAX = 53;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Estimated one-rep max (Epley), so 90 × 12 counts as better than 90 × 10
+function oneRepMax(weight, reps) { return reps <= 1 ? weight * reps : weight * (1 + reps / 30); }
+function dayKey(ts) { return new Date(ts).toDateString(); }
+function weekStart(ts) { // midnight on Sunday, like the calendar's rows
+  const d = new Date(ts);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()).getTime();
+}
+function weeksBefore(ts, n) {
+  const d = new Date(weekStart(ts));
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7 * n).getTime();
+}
+
+// Adds `lifts` to each entry: exercise name -> { sets, best, score, total, trend, isBest }.
+// trend compares the best set with the last time: 1 better, 0 the same, -1 lower, null the first time.
+// Returns the exercises too, the most often trained first.
+function measureLifts(entries) {
+  const exercises = new Map();
+  const oldestFirst = [...entries].sort((a, b) => a.session.startTime - b.session.startTime);
+  oldestFirst.forEach(entry => {
+    entry.lifts = new Map();
+    entry.session.sets.forEach(set => {
+      const name = String(set.exercise || '—');
+      if (!entry.lifts.has(name)) entry.lifts.set(name, { sets: [] });
+      entry.lifts.get(name).sets.push({ weight: Number(set.weight) || 0, reps: Number(set.reps) || 0 });
+    });
+    entry.lifts.forEach((lift, name) => {
+      if (!exercises.has(name)) exercises.set(name, { name, days: new Set(), bodyweight: true });
+      const exercise = exercises.get(name);
+      exercise.days.add(dayKey(entry.session.startTime));
+      if (lift.sets.some(s => s.weight > 0)) exercise.bodyweight = false;
+    });
+  });
+  const last = new Map();
+  const record = new Map();
+  oldestFirst.forEach(entry => entry.lifts.forEach((lift, name) => {
+    // An exercise never done with weight is measured by reps alone
+    const { bodyweight } = exercises.get(name);
+    const score = s => (bodyweight ? s.reps : oneRepMax(s.weight, s.reps));
+    lift.best = lift.sets.reduce((a, b) => (score(b) > score(a) ? b : a));
+    lift.score = score(lift.best);
+    lift.total = lift.sets.reduce((sum, s) => sum + (bodyweight ? s.reps : s.weight * s.reps), 0);
+    lift.trend = last.has(name) ? Math.sign(lift.score - last.get(name)) : null;
+    lift.isBest = record.has(name) && lift.score > record.get(name);
+    last.set(name, lift.score);
+    record.set(name, Math.max(lift.score, record.get(name) ?? 0));
+  }));
+  return [...exercises.values()].sort((a, b) => b.days.size - a.days.size);
+}
+function setText(set, bodyweight) { return bodyweight ? plural(set.reps, 'rep') : `${set.weight} × ${set.reps}`; }
+
+// ---- Weekly grid ----
+// rows: [{ name, action, value, count(entry), unit }]. A row with an action is a button.
+function weekGridHtml(entries, rows, from) {
+  const now = Date.now();
+  const starts = [];
+  for (let t = weekStart(from); t <= now; t = weeksBefore(t, -1)) starts.push(t);
+  const weeks = starts.slice(-GRID_WEEKS_MAX);
+  const columns = `style="grid-template-columns:repeat(${weeks.length},minmax(0,1fr))"`;
+  const month = t => new Date(t + 3 * DAY_MS).getMonth(); // the month most of the week is in
+  const months = weeks.map((t, i) => {
+    const starting = i === 0 || month(t) !== month(weeks[i - 1]);
+    // No name where the next month's would run into it, or where it would run off the end
+    const room = weeks.length < 9 || (i < weeks.length - 1 && !(i === 0 && month(weeks[1]) !== month(t)));
+    return `<span>${starting && room ? new Date(t + 3 * DAY_MS).toLocaleDateString('default', { month: 'short' }) : ''}</span>`;
+  }).join('');
+
+  const rowsHtml = rows.map(row => {
+    const counts = new Map();
+    entries.forEach(e => {
+      const week = weekStart(e.session.startTime);
+      counts.set(week, (counts.get(week) || 0) + row.count(e));
+    });
+    const cells = weeks.map(t => {
+      const n = counts.get(t) || 0;
+      const level = n === 0 ? 0 : Math.min(4, Math.ceil(n / (row.unit === 'set' ? 4 : 1)));
+      return `<i class="level-${level}" data-tip="${plural(n, row.unit)}" data-tip-sub="${escapeHtml(row.name)}, week of ${shortDate(t)}"></i>`;
+    }).join('');
+    const total = weeks.reduce((sum, t) => sum + (counts.get(t) || 0), 0);
+    const inner = `<span class="week-name">${escapeHtml(row.name)}</span><span class="week-cells" ${columns}>${cells}</span>`;
+    return row.action
+      ? `<button class="week-row" data-history="${row.action}" data-value="${escapeHtml(row.value ?? '')}" aria-label="${escapeHtml(row.name)}, ${plural(total, row.unit)}. See progress">${inner}<span class="week-go">›</span></button>`
+      : `<div class="week-row">${inner}</div>`;
+  }).join('');
+  return `<div class="week-grid"><div class="week-row week-months"><span></span><span class="week-cells" ${columns}>${months}</span></div>${rowsHtml}</div>`;
+}
+
+// ---- Chart ----
+// points: [{ time, value, label, detail }], oldest first
+function progressChartHtml(points, { width, from, title, zeroBased }) {
+  const height = 200;
+  const pad = { left: 44, right: 64, top: 24, bottom: 24 };
+  const values = points.map(p => p.value);
+  let low = zeroBased ? 0 : Math.min(...values);
+  let high = Math.max(...values);
+  const spread = (high - low) || high || 1;
+  let step = 1;
+  for (let i = 0; spread / step > 4; i++) step = [1, 2, 5][i % 3] * 10 ** Math.floor(i / 3);
+  low = Math.floor(low / step) * step;
+  high = Math.ceil(high / step) * step;
+  if (high === low) high += step;
+
+  const now = Date.now();
+  const x = t => pad.left + ((t - from) / ((now - from) || 1)) * (width - pad.left - pad.right);
+  const y = v => pad.top + ((high - v) / (high - low)) * (height - pad.top - pad.bottom);
+  const n = v => v.toFixed(1);
+
+  let grid = '';
+  for (let v = low; v <= high; v += step) {
+    grid += `<line class="chart-grid" x1="${pad.left}" x2="${width - pad.right}" y1="${n(y(v))}" y2="${n(y(v))}"/><text x="${pad.left - 8}" y="${n(y(v) + 4)}" text-anchor="end">${v.toLocaleString()}</text>`;
+  }
+  const first = new Date(from);
+  const months = [];
+  for (let d = new Date(first.getFullYear(), first.getMonth() + 1, 1); d <= now; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) months.push(d);
+  const every = Math.ceil(months.length / Math.max(1, Math.floor((width - pad.left - pad.right) / 36)));
+  const monthText = months.filter((d, i) => i % every === 0)
+    .map(d => `<text x="${n(x(d.getTime()))}" y="${height - 6}">${d.toLocaleDateString('default', { month: 'short' })}</text>`).join('');
+
+  const runs = [];
+  points.forEach((p, i) => {
+    if (i === 0 || p.time - points[i - 1].time > LINE_BREAK_DAYS * DAY_MS) runs.push([]);
+    runs[runs.length - 1].push(p);
+  });
+  const at = p => `${n(x(p.time))},${n(y(p.value))}`;
+  const lines = runs.filter(r => r.length > 1).map(r => `<polyline class="chart-line" points="${r.map(at).join(' ')}"/>`).join('');
+  const dots = points.map(p => `<circle class="chart-dot" r="4" cx="${n(x(p.time))}" cy="${n(y(p.value))}"/>`).join('');
+
+  // Name the last point, and the highest if it's far enough away to have room
+  const latest = points[points.length - 1];
+  const peak = points.reduce((a, b) => (b.value > a.value ? b : a));
+  let labels = `<text class="chart-label" x="${n(x(latest.time) + 9)}" y="${n(y(latest.value) + 4)}">${escapeHtml(latest.label)}</text>`;
+  if (x(latest.time) - x(peak.time) > 70) {
+    labels += `<text class="chart-label" text-anchor="middle" x="${n(Math.max(pad.left + 24, x(peak.time)))}" y="${n(y(peak.value) - 10)}">${escapeHtml(peak.label)}</text>`;
+  }
+  const spots = escapeHtml(JSON.stringify(points.map(p => ({ ...p, x: x(p.time) }))));
+  return `<svg class="progress-chart" viewBox="0 0 ${width} ${height}" height="${height}" role="img" aria-label="${escapeHtml(title)}. Every value is in the list below." data-spots="${spots}">
+    ${grid}${monthText}${lines}<line class="chart-cross" y1="${pad.top}" y2="${height - pad.bottom}" visibility="hidden"/>${dots}${labels}</svg>`;
+}
+
+// ---- Tooltip, for the grid's cells and the chart ----
+function showHistoryTip(title, sub, x, y, below) {
+  const tip = document.getElementById('history-tip');
+  tip.innerHTML = `<b>${escapeHtml(title)}</b>${escapeHtml(sub)}`;
+  tip.hidden = false;
+  const left = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, x - tip.offsetWidth / 2));
+  const above = y - tip.offsetHeight - 14;
+  tip.style.left = `${left}px`;
+  tip.style.top = `${below || above < 0 ? y + (below ? 4 : 18) : above}px`;
+}
+function hideHistoryTip() {
+  document.getElementById('history-tip').hidden = true;
+  document.querySelector('.chart-cross')?.setAttribute('visibility', 'hidden');
+}
+function nearestSpot(chart, clientX) {
+  const box = chart.getBoundingClientRect();
+  const x = (clientX - box.left) * (chart.viewBox.baseVal.width / box.width);
+  return JSON.parse(chart.dataset.spots).reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
+}
+function trackHistoryTip(e) {
+  const cell = e.target.closest('[data-tip]');
+  const chart = e.target.closest('.progress-chart');
+  if (cell) {
+    showHistoryTip(cell.dataset.tip, cell.dataset.tipSub, e.clientX, e.clientY);
+  } else if (chart) {
+    const spot = nearestSpot(chart, e.clientX);
+    const cross = chart.querySelector('.chart-cross');
+    cross.setAttribute('x1', spot.x);
+    cross.setAttribute('x2', spot.x);
+    cross.setAttribute('visibility', 'visible');
+    showHistoryTip(spot.label, `${shortDate(spot.time)}: ${spot.detail}`, e.clientX, chart.getBoundingClientRect().bottom, true);
+  } else {
+    hideHistoryTip();
+  }
+}
+
 // ============== HISTORY ==============
-// Which history screen is showing: the calendar+list, or one session's sets.
-// dayFilter narrows the list to a single calendar day. editing is true while a finished
-// session's core and notes are being changed in the detail screen.
-let historyView = { mode: 'list', sessionKey: null, dayFilter: null, editing: false };
+// One page: a calendar beside a weekly grid (or one exercise's progress) and the sessions.
+// focus narrows all of it to { lift: name } or { core: true }. openKey is the session showing
+// its sets, and editing is true while that session's core and notes are being changed.
+// weeks is the time range, 0 for everything.
+const historyView = { focus: null, weeks: 13, metric: 'best', openKey: null, editing: false, moreLifts: false };
+const HISTORY_RANGES = [[4, '4 weeks'], [13, '3 months'], [0, 'All']];
+const GAP_NOTE_DAYS = 21; // say so in the list when this long passed between sessions
 
 function openHistory() {
-  historyView = { mode: 'list', sessionKey: null, dayFilter: null, editing: false };
-  renderHistory();
+  Object.assign(historyView, { focus: null, openKey: null, editing: false, moreLifts: false });
+  renderHistory({ toTop: true });
   openModal('history-modal');
 }
 
-function renderHistory() {
-  const wrap = document.getElementById('history-content');
-  if (historyView.mode === 'detail') {
-    const html = renderSessionDetail();
-    if (html) {
-      wrap.classList.remove('history-grid');
-      wrap.innerHTML = html;
-      return;
-    }
-    historyView.mode = 'list';  // session vanished (e.g. history reimported)
-  }
-  wrap.classList.add('history-grid');
-  if (history.length === 0 && !inSession()) {
-    wrap.innerHTML = '<div class="empty-history" style="grid-column:1/-1;">No sessions yet. Start your first one to see it here.</div>';
-    return;
-  }
-  wrap.innerHTML = `<div>${renderCalendar()}</div><div>${renderSessionList()}</div>`;
-}
-
-// Past sessions plus the in-progress one, in a single shape so the list and the
-// detail view can treat "today, still going" like any other workout.
+// Past sessions plus the in-progress one, in a single shape so "today, still going" is
+// treated like any other workout. Newest first.
 function allSessionEntries() {
   const entries = history.map(s => ({ key: String(s.startTime), active: false, session: s }));
   if (inSession() && STATE.sessionStart) {
@@ -2442,41 +2657,284 @@ function allSessionEntries() {
       session: setCoreNote({
         startTime: STATE.sessionStart,
         duration: Math.floor((Date.now() - STATE.sessionStart) / 1000),
-        name: STATE.sessionName,
+        name: STATE.sessionName || 'Current session',
         notes: STATE.sessionNotes,
         sets: STATE.setsThisSession,
       }, STATE.sessionCore),
     });
   }
-  return entries;
+  return entries.sort((a, b) => b.session.startTime - a.session.startTime);
 }
 
-function openSessionDetail(key) {
-  historyView.mode = 'detail';
-  historyView.sessionKey = String(key);
-  historyView.editing = false;
-  renderHistory();
+function isInFocus(entry) {
+  const { focus } = historyView;
+  if (!focus) return true;
+  return focus.core ? !!coreNote(entry.session) : entry.lifts.has(focus.lift);
 }
-function backToHistoryList() {
+
+function renderHistory({ toTop = false } = {}) {
+  const main = document.getElementById('history-main');
+  const side = document.getElementById('history-side');
+  const scrolled = main.scrollTop;
+  jumpedTo = null;
+  hideHistoryTip();
+  document.getElementById('history-range').innerHTML = segmentedHtml('range', HISTORY_RANGES, historyView.weeks);
+
+  const all = allSessionEntries();
+  if (all.length === 0) {
+    side.innerHTML = '';
+    main.innerHTML = '<div class="empty-history">No sessions yet. Start your first one to see it here.</div>';
+    return;
+  }
+  const exercises = measureLifts(all);
+  const oldest = all[all.length - 1].session.startTime;
+  const from = historyView.weeks ? weeksBefore(Date.now(), historyView.weeks - 1) : oldest;
+  const ranged = all.filter(e => e.session.startTime >= from);
+  const listed = ranged.filter(isInFocus);
+
+  const { focus } = historyView;
+  let top;
+  if (!focus) top = overviewHtml(ranged, exercises, from);
+  else if (focus.core) top = coreProgressHtml(listed, from);
+  else top = liftProgressHtml(listed, all, exercises, from, main);
+  main.innerHTML = top + sessionListHtml(listed, exercises);
+  side.innerHTML = `<div id="history-calendar"></div>${focus ? '' : historyTotalsHtml(ranged, from)}`;
+  main.scrollTop = toTop ? 0 : scrolled;
+  syncCalendar();
+}
+
+function segmentedHtml(action, options, current) {
+  return options.map(([value, text]) =>
+    `<button data-history="${action}" data-value="${value}" aria-pressed="${value === current}">${text}</button>`).join('');
+}
+function statHtml(value, label) {
+  return `<div class="stat"><div class="num">${escapeHtml(value)}</div><div class="lbl">${escapeHtml(label)}</div></div>`;
+}
+function historyTotalsHtml(entries, from) {
+  const oldest = entries.length ? entries[entries.length - 1].session.startTime : Date.now();
+  const weeks = Math.max(1, (Date.now() - Math.max(from, oldest)) / (7 * DAY_MS));
+  const seconds = entries.reduce((sum, e) => sum + (Number(e.session.duration) || 0), 0);
+  return `<div class="history-totals">
+    ${statHtml(entries.length, `${entries.length === 1 ? 'session' : 'sessions'}, ${(entries.length / weeks).toFixed(1)} a week`)}
+    ${statHtml(fmtDuration(seconds), 'total time')}
+    ${statHtml(`${entries.filter(e => coreNote(e.session)).length} of ${entries.length}`, 'with core')}
+  </div>`;
+}
+
+// ---- Top of the page: everything, one exercise, or core ----
+function overviewHtml(ranged, exercises, from) {
+  // One-offs stay out of the way unless they're all there is
+  const regular = exercises.filter(x => x.days.size > 1);
+  const shown = historyView.moreLifts || regular.length === 0 ? exercises : regular;
+  const rows = shown.map(x => ({ name: x.name, action: 'lift', value: x.name, unit: 'set', count: e => e.lifts.get(x.name)?.sets.length || 0 }));
+  if (allSessionEntries().some(e => coreNote(e.session))) rows.push({ name: 'Core', action: 'core', unit: 'session', count: e => (coreNote(e.session) ? 1 : 0) });
+  const hidden = exercises.length - shown.length;
+  return `
+    <div class="phone-totals">${historyTotalsHtml(ranged, from)}</div>
+    <div class="history-caption">Sets each week, brighter for more. Pick one to see its progress.</div>
+    ${weekGridHtml(ranged, rows, from)}
+    ${hidden > 0 ? `<button class="history-link" data-history="more">Show ${hidden} more</button>` : ''}
+  `;
+}
+function focusHeadHtml(name, extra = '') {
+  return `<div class="focus-head"><button class="history-btn" id="history-back" data-history="everything">&larr; Everything</button><h2>${escapeHtml(name)}</h2>${extra}</div>`;
+}
+function coreProgressHtml(listed, from) {
+  const kinds = new Map();
+  listed.forEach(e => coreKinds(e.session).forEach(k => kinds.set(k, (kinds.get(k) || 0) + 1)));
+  const top = [...kinds].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const rows = top.map(([kind]) => ({ name: kind, unit: 'session', count: e => (coreKinds(e.session).includes(kind) ? 1 : 0) }));
+  return `
+    ${focusHeadHtml('Core')}
+    <div class="stat-tiles">${top.slice(0, 3).map(([kind, n]) => statHtml(`${n}×`, kind)).join('')}</div>
+    ${rows.length ? `<div class="history-caption">Sessions each week</div>${weekGridHtml(listed, rows, from)}` : ''}
+  `;
+}
+function liftProgressHtml(listed, all, exercises, from, main) {
+  const name = historyView.focus.lift;
+  const bodyweight = exercises.find(x => x.name === name)?.bodyweight;
+  const byBest = historyView.metric === 'best';
+  const ever = all.filter(e => e.lifts.has(name)); // newest first
+  const latest = ever[0];
+  const record = ever.reduce((a, b) => (b.lifts.get(name).score >= a.lifts.get(name).score ? b : a));
+  const best = e => setText(e.lifts.get(name).best, bodyweight);
+
+  let caption;
+  if (bodyweight) caption = byBest ? 'Most reps in one set, each session' : 'Reps added up for each session';
+  else caption = byBest ? `Best set each session, as an estimated one-rep max (${SETTINGS.unit}), so extra reps count too` : `Weight × reps, added up for each session (${SETTINGS.unit})`;
+  const points = [...listed].reverse().map(e => {
+    const lift = e.lifts.get(name);
+    return {
+      time: e.session.startTime,
+      value: byBest ? lift.score : lift.total,
+      label: byBest ? best(e) : `${lift.total.toLocaleString()} ${bodyweight ? 'reps' : SETTINGS.unit}`,
+      detail: lift.sets.map(s => setText(s, bodyweight).replaceAll(' ', '\u00a0')).join(', '), // don't wrap inside a set
+    };
+  });
+  const width = Math.max(280, main.clientWidth - parseFloat(getComputedStyle(main).paddingLeft) - parseFloat(getComputedStyle(main).paddingRight));
+  const metrics = [['best', 'Best set'], ['total', bodyweight ? 'Total reps' : 'Total weight']];
+  return `
+    ${focusHeadHtml(name, `<div class="seg-group" role="group" aria-label="Measure">${segmentedHtml('metric', metrics, historyView.metric)}</div>`)}
+    <div class="stat-tiles">
+      ${statHtml(best(latest), `last time, ${shortDate(latest.session.startTime)}`)}
+      ${statHtml(best(record), `all-time best, ${shortDate(record.session.startTime)}`)}
+      ${statHtml(listed.length, `${listed.length === 1 ? 'session' : 'sessions'} in ${historyView.weeks ? 'this range' : 'all'}`)}
+    </div>
+    ${points.length ? `<div class="history-caption">${caption}</div>${progressChartHtml(points, { width, from, title: `${name}: ${caption}`, zeroBased: !byBest })}` : ''}
+  `;
+}
+
+// ---- Sessions ----
+function sessionListHtml(listed, exercises) {
+  if (listed.length === 0) {
+    const what = historyView.focus ? `No ${historyView.focus.core ? 'core' : historyView.focus.lift}` : 'No sessions';
+    return `<div class="empty-history">${escapeHtml(what)} in this range.</div>`;
+  }
+  let month = null;
+  return listed.map((entry, i) => {
+    const start = new Date(entry.session.startTime);
+    const newer = listed[i - 1];
+    const gap = newer && !historyView.focus ? (newer.session.startTime - entry.session.startTime) / DAY_MS : 0;
+    let html = gap > GAP_NOTE_DAYS ? `<div class="gap-note">${plural(Math.round(gap / 7), 'week')} off</div>` : '';
+    const thisMonth = `${start.getFullYear()}-${start.getMonth()}`;
+    if (thisMonth !== month) {
+      month = thisMonth;
+      // Phones show the calendar here, since there's no room beside the list
+      html += `<div class="month-title">${monthTitle(start)}</div><div class="month-calendar" data-month="${monthTitle(start)}">${calendarHtml(start, listed)}</div>`;
+    }
+    return html + sessionCardHtml(entry, exercises);
+  }).join('');
+}
+
+function sessionCardHtml(entry, exercises) {
+  const s = entry.session;
+  const { focus } = historyView;
+  const open = historyView.openKey === entry.key;
+  const isBodyweight = name => exercises.find(x => x.name === name).bodyweight;
+  let body = '';
+  if (open) {
+    body = `<div class="session-card-detail">${sessionDetailHtml(entry, isBodyweight)}</div>`;
+  } else {
+    const lifts = [...entry.lifts].filter(([name]) => !focus || focus.lift === name);
+    body = `
+      ${lifts.length ? `<div class="lifts ${focus ? 'one' : ''}">${lifts.map(([name, lift]) => liftHtml(name, lift, isBodyweight(name))).join('')}</div>` : ''}
+      ${!focus || focus.core ? coreLineHtml(s) : ''}
+      ${s.notes && !focus && !coreNote(s) ? `<div class="session-card-note">"${escapeHtml(s.notes)}"</div>` : ''}
+    `;
+  }
+  return `
+    <article class="session-card ${entry.active ? 'active' : ''}" data-key="${escapeHtml(entry.key)}" data-start="${Number(s.startTime)}">
+      <button class="session-card-head" data-history="toggle" data-value="${escapeHtml(entry.key)}" aria-expanded="${open}">
+        <span class="session-card-date">${sessionDate(s.startTime)}</span>
+        <span class="session-card-name">${escapeHtml(s.name || 'Untitled')}</span>
+        <span class="session-card-dur">${entry.active ? 'IN PROGRESS' : fmtDuration(Number(s.duration) || 0)}</span>
+      </button>
+      ${body}
+    </article>
+  `;
+}
+function liftHtml(name, lift, bodyweight) {
+  const focused = !!historyView.focus;
+  const [mark, meaning] = { 1: ['▲', 'Better than last time'], 0: ['=', 'Same as last time'], '-1': ['▼', 'Lower than last time'] }[lift.trend] ?? ['', ''];
+  const sets = focused ? lift.sets.map(s => `<span>${setText(s, bodyweight)}</span>`).join(' ') : setText(lift.best, bodyweight);
+  return `
+    <div class="lift">
+      ${focused ? `<span class="lift-name">${plural(lift.sets.length, 'set')}</span>` : `<button class="lift-name" data-history="lift" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>`}
+      ${lift.isBest ? '<span class="best-yet">Best yet</span>' : ''}
+      <span class="lift-sets">${sets}</span>
+      <span class="lift-trend ${lift.trend > 0 ? 'up' : ''}" title="${meaning}" ${meaning ? `role="img" aria-label="${meaning}"` : ''}>${mark}</span>
+    </div>
+  `;
+}
+function coreLineHtml(s) {
+  const note = coreNote(s);
+  return note ? `<div class="core-line"><span class="core-tag">Core</span>${escapeHtml(note)}</div>` : '';
+}
+
+// An open card: every set and the rest after it, then core and notes
+function sessionDetailHtml(entry, isBodyweight) {
+  const s = entry.session;
+  const start = new Date(s.startTime);
+  const groups = [...entry.lifts].map(([name, lift]) => {
+    const sets = s.sets.filter(set => String(set.exercise || '—') === name);
+    return `
+      <div class="detail-group">
+        <div class="detail-group-head">
+          <button class="detail-group-name" data-history="lift" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>
+          <span class="detail-group-meta">${plural(sets.length, 'set')}${isBodyweight(name) ? '' : ` · ${lift.total.toLocaleString()} ${SETTINGS.unit}`}</span>
+        </div>
+        ${sets.map(set => `
+          <div class="detail-set">
+            <span>${escapeHtml(set.weight ?? '—')} × ${escapeHtml(set.reps ?? '—')}</span>
+            <span class="detail-set-rest">${set.restAfter ? `rest ${fmtTime(Number(set.restAfter))}` : '—'}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }).join('');
+  return `
+    <div class="detail-date">Started ${start.toLocaleTimeString('default', { hour: 'numeric', minute: '2-digit' })}</div>
+    <div class="detail-groups">${groups || '<div class="empty-history">No sets were logged in this session.</div>'}</div>
+    ${historyView.editing && !entry.active ? sessionEditHtml(s) : sessionNotesHtml(s, entry.active)}
+  `;
+}
+function sessionNotesHtml(s, active) {
+  const hasText = coreNote(s) || s.notes;
+  return `
+    ${coreLineHtml(s)}
+    ${s.notes ? `<div class="detail-notes">"${escapeHtml(s.notes)}"</div>` : ''}
+    ${active ? '' : `
+      <div class="detail-actions">
+        <button class="history-btn detail-edit" data-history="edit">${hasText ? 'Edit core and notes' : 'Add core or notes'}</button>
+        <button class="history-btn detail-delete" data-history="delete">Delete session</button>
+      </div>
+    `}
+  `;
+}
+function sessionEditHtml(s) {
+  return `
+    <div class="detail-form">
+      <div class="modal-section">${coreFieldHtml('edit-core', 'edit-notes', coreNote(s))}</div>
+      <div class="modal-section-label">Notes</div>
+      <textarea id="edit-notes" class="modal-textarea">${escapeHtml(s.notes || '')}</textarea>
+      <div class="modal-actions">
+        <button class="modal-btn secondary" data-history="cancel">Cancel</button>
+        <button class="modal-btn primary" data-history="save">Save</button>
+      </div>
+    </div>
+  `;
+}
+
+// ---- Changing what's shown ----
+function cardFor(key) {
+  return [...document.querySelectorAll('#history-main .session-card')].find(c => c.dataset.key === key);
+}
+function toggleSession(key) {
   keepSessionEdit();
-  historyView.mode = 'list';
-  historyView.sessionKey = null;
+  historyView.openKey = historyView.openKey === key ? null : key;
   renderHistory();
+  const card = cardFor(key);
+  card.querySelector('.session-card-head').focus({ preventScroll: true });
+  card.scrollIntoView({ block: 'nearest' });
 }
+function focusHistory(focus) {
+  keepSessionEdit();
+  historyView.focus = focus;
+  historyView.openKey = null;
+  renderHistory({ toTop: true });
+  document.getElementById('history-back')?.focus({ preventScroll: true });
+}
+function openSessionEntry() { return history.find(s => String(s.startTime) === historyView.openKey); }
 function editSession() {
   historyView.editing = true;
   renderHistory();
   document.querySelector('.detail-form .modal-actions').scrollIntoView({ block: 'nearest' });
 }
-function cancelSessionEdit() {
-  historyView.editing = false;
-  renderHistory();
-}
-// Also runs when History closes or goes back mid-edit, so typed text isn't lost
+// Also runs when History closes or moves on mid-edit, so typed text isn't lost
 function keepSessionEdit() {
   if (!historyView.editing) return;
   historyView.editing = false;
-  const session = history.find(s => String(s.startTime) === historyView.sessionKey);
+  const session = openSessionEntry();
   if (!session) return;
   session.notes = document.getElementById('edit-notes').value;
   setCoreNote(session, coreFieldValue('edit-core'));
@@ -2488,241 +2946,222 @@ function saveSessionEdit() {
   renderHistory();
 }
 function deleteSession() {
-  const session = history.find(s => String(s.startTime) === historyView.sessionKey);
+  const session = openSessionEntry();
   if (!session) return;
   const day = new Date(session.startTime).toLocaleDateString('default', { month: 'long', day: 'numeric' });
   if (!confirm(`Delete "${session.name || 'Untitled'}" from ${day}, with its ${plural(session.sets.length, 'set')}? This can't be undone.`)) return;
   history = history.filter(s => s !== session);
   saveHistory();
-  backToHistoryList();
-}
-function clearDayFilter() {
-  historyView.dayFilter = null;
+  historyView.openKey = null;
+  // The exercise may have gone with it
+  const { focus } = historyView;
+  if (focus?.lift && !history.some(s => s.sets.some(x => String(x.exercise || '—') === focus.lift))) historyView.focus = null;
   renderHistory();
 }
-function openDay(day) {
-  const onDay = allSessionEntries().filter(e => sameDay(e.session.startTime, day, calMonth, calYear));
-  if (onDay.length === 1) { openSessionDetail(onDay[0].key); return; }
-  historyView.dayFilter = { day, month: calMonth, year: calYear };
-  historyView.mode = 'list';
-  renderHistory();
-}
-function sameDay(ts, day, month, year) {
-  const d = new Date(ts);
-  return d.getDate() === day && d.getMonth() === month && d.getFullYear() === year;
-}
 
-function renderSessionDetail() {
-  const entry = allSessionEntries().find(e => e.key === historyView.sessionKey);
-  if (!entry) return null;
-  const s = entry.session;
-  const d = new Date(s.startTime);
-
-  // Group by exercise, keeping the order each exercise was first performed
-  const groups = [];
-  const byName = new Map();
-  s.sets.forEach(set => {
-    const name = set.exercise || '—';
-    if (!byName.has(name)) { const g = { name, sets: [] }; byName.set(name, g); groups.push(g); }
-    byName.get(name).sets.push(set);
+const HISTORY_ACTIONS = {
+  range: value => { keepSessionEdit(); historyView.weeks = Number(value); renderHistory({ toTop: true }); },
+  metric: value => { keepSessionEdit(); historyView.metric = value; renderHistory(); },
+  lift: value => focusHistory({ lift: value }),
+  core: () => focusHistory({ core: true }),
+  everything: () => focusHistory(null),
+  more: () => { keepSessionEdit(); historyView.moreLifts = true; renderHistory(); },
+  toggle: toggleSession,
+  day: value => scrollToCard(c => dayKey(Number(c.dataset.start)) === value),
+  month: value => scrollToCard(c => c.dataset.start === value),
+  edit: editSession,
+  cancel: () => { historyView.editing = false; renderHistory(); },
+  save: saveSessionEdit,
+  delete: deleteSession,
+};
+(() => {
+  const modal = document.getElementById('history-modal');
+  const main = document.getElementById('history-main');
+  modal.addEventListener('click', e => {
+    const target = e.target.closest('[data-history]');
+    if (target) { HISTORY_ACTIONS[target.dataset.history](target.dataset.value); return; }
+    const chart = e.target.closest('.progress-chart');
+    if (chart) { const { time } = nearestSpot(chart, e.clientX); scrollToCard(c => Number(c.dataset.start) === time); return; }
+    // The rest of a closed card opens it too
+    const card = e.target.closest('.session-card');
+    if (card && !e.target.closest('.session-card-detail')) toggleSession(card.dataset.key);
   });
+  main.addEventListener('pointermove', trackHistoryTip);
+  main.addEventListener('pointerleave', hideHistoryTip);
+  // Scrolling by hand lets the calendar follow the list again after a jump
+  ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach(type => main.addEventListener(type, () => { jumpedTo = null; }, { passive: true }));
+  main.addEventListener('scroll', () => { hideHistoryTip(); syncCalendar(); }, { passive: true });
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === width) return; // a phone's keyboard only changes the height
+    width = window.innerWidth;
+    if (modal.classList.contains('show') && !historyView.editing) renderHistory();
+  });
+})();
 
-  const volOf = (sets) => sets.reduce((sum, x) => sum + ((x.weight || 0) * (x.reps || 0)), 0);
-  const totalVol = volOf(s.sets);
-
-  const groupsHtml = groups.map(g => {
-    const gVol = volOf(g.sets);
-    const rows = g.sets.map(set => `
-      <div class="detail-set">
-        <span>${set.weight != null ? escapeHtml(String(set.weight)) : '—'} × ${set.reps ?? '—'}</span>
-        <span class="detail-set-rest">${set.restAfter ? `rest ${fmtTime(set.restAfter)}` : '—'}</span>
-      </div>
-    `).join('');
-    return `
-      <div class="detail-group">
-        <div class="detail-group-head">
-          <span class="detail-group-name">${escapeHtml(g.name)}</span>
-          <span class="detail-group-meta">${plural(g.sets.length, 'set')}${gVol > 0 ? ` · ${gVol.toLocaleString()} ${SETTINGS.unit}` : ''}</span>
-        </div>
-        ${rows}
-      </div>
-    `;
-  }).join('');
-
-  return `
-    <div class="detail-head">
-      <button class="detail-back" onclick="backToHistoryList()">&larr; Back</button>
-      <span class="detail-title">${escapeHtml(s.name || 'Untitled')}</span>
-      <span class="detail-dur">${entry.active ? 'IN PROGRESS' : fmtTimeLong(s.duration)}</span>
-    </div>
-    <div class="detail-date">${d.toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} · started ${d.toLocaleTimeString('default', { hour: 'numeric', minute: '2-digit' })}</div>
-    <div class="detail-groups">
-      ${groupsHtml || '<div class="empty-history">No sets were logged in this session.</div>'}
-    </div>
-    ${historyView.editing && !entry.active ? sessionEditHtml(s) : sessionNotesHtml(s, entry.active)}
-    <div class="detail-totals">${plural(s.sets.length, 'set')} · ${plural(groups.length, 'exercise')}${totalVol > 0 ? ` · ${totalVol.toLocaleString()} ${SETTINGS.unit} total volume` : ''}</div>
-  `;
-}
-
-function coreLineHtml(s) {
-  const note = coreNote(s);
-  return note ? `<div class="core-line"><span class="core-tag">Core</span>${escapeHtml(note)}</div>` : '';
-}
-function sessionNotesHtml(s, active) {
-  const hasText = coreNote(s) || s.notes;
-  return `
-    ${coreLineHtml(s)}
-    ${s.notes ? `<div class="detail-notes">"${escapeHtml(s.notes)}"</div>` : ''}
-    ${active ? '' : `
-      <div class="detail-actions">
-        <button class="detail-edit" onclick="editSession()">${hasText ? 'Edit core and notes' : 'Add core or notes'}</button>
-        <button class="detail-delete" onclick="deleteSession()">Delete session</button>
-      </div>
-    `}
-  `;
-}
-function sessionEditHtml(s) {
-  return `
-    <div class="detail-form">
-      <div id="edit-core-field" class="modal-section">${coreFieldHtml('edit-core', 'edit-notes', coreNote(s))}</div>
-      <div class="modal-section-label">Notes</div>
-      <textarea id="edit-notes" class="modal-textarea">${escapeHtml(s.notes || '')}</textarea>
-      <div class="modal-actions">
-        <button class="modal-btn secondary" onclick="cancelSessionEdit()">Cancel</button>
-        <button class="modal-btn primary" onclick="saveSessionEdit()">Save</button>
-      </div>
-    </div>
-  `;
-}
-
-let calMonth = new Date().getMonth();
-let calYear = new Date().getFullYear();
-
-function renderCalendar() {
-  const monthName = new Date(calYear, calMonth).toLocaleString('default', { month: 'long', year: 'numeric' });
-  const firstDay = new Date(calYear, calMonth, 1).getDay();
-  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-  const today = new Date();
-  const isToday = (d) => d === today.getDate() && calMonth === today.getMonth() && calYear === today.getFullYear();
-
-  const workedDays = new Set(
-    history
-      .filter(s => { const d = new Date(s.startTime); return d.getMonth() === calMonth && d.getFullYear() === calYear; })
-      .map(s => new Date(s.startTime).getDate())
-  );
-  if (inSession() && new Date(STATE.sessionStart).getMonth() === calMonth && new Date(STATE.sessionStart).getFullYear() === calYear) {
-    workedDays.add(new Date(STATE.sessionStart).getDate());
+// ---- Calendar ----
+function monthTitle(date) { return date.toLocaleDateString('default', { month: 'long', year: 'numeric' }); }
+function calendarHtml(date, entries) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const today = dayKey(Date.now());
+  const worked = new Set(entries.map(e => dayKey(e.session.startTime)));
+  let cells = 'SMTWTFS'.split('').map(d => `<div class="cal-dow">${d}</div>`).join('');
+  cells += '<div></div>'.repeat(new Date(year, month, 1).getDay());
+  for (let d = 1; d <= new Date(year, month + 1, 0).getDate(); d++) {
+    const key = dayKey(new Date(year, month, d));
+    const cls = `cal-day ${key === today ? 'today' : ''}`;
+    cells += worked.has(key)
+      ? `<button class="${cls} worked" data-history="day" data-value="${key}" title="Go to this day">${d}</button>`
+      : `<div class="${cls}">${d}</div>`;
   }
+  return `<div class="cal-grid">${cells}</div>`;
+}
 
-  const coreDays = new Set(
-    allSessionEntries()
-      .filter(e => coreNote(e.session))
-      .map(e => new Date(e.session.startTime))
-      .filter(d => d.getMonth() === calMonth && d.getFullYear() === calYear)
-      .map(d => d.getDate())
-  );
-
-  const monthSessions = history.filter(s => { const d = new Date(s.startTime); return d.getMonth() === calMonth && d.getFullYear() === calYear; });
-  const totalSec = monthSessions.reduce((sum, s) => sum + (s.duration || 0), 0);
-
-  const f = historyView.dayFilter;
-  let cells = '';
-  for (let i = 0; i < firstDay; i++) cells += `<div class="cal-day empty"></div>`;
-  for (let d = 1; d <= daysInMonth; d++) {
-    const cls = ['cal-day'];
-    const worked = workedDays.has(d);
-    if (worked) cls.push('worked');
-    if (coreDays.has(d)) cls.push('core');
-    if (isToday(d)) cls.push('today');
-    if (f && f.day === d && f.month === calMonth && f.year === calYear) cls.push('selected');
-    const click = worked ? ` onclick="openDay(${d})" title="View this day"` : '';
-    cells += `<div class="${cls.join(' ')}"${click}>${d}</div>`;
+// The calendar beside the list follows whichever session is at the top of it, or the one just
+// jumped to, which can't reach the top if it's near the end of the list
+let jumpedTo = null; // a card's data-start
+function syncCalendar() {
+  const box = document.getElementById('history-calendar');
+  if (!box) return;
+  const main = document.getElementById('history-main');
+  const cards = [...main.querySelectorAll('.session-card')];
+  const line = main.getBoundingClientRect().top + 60;
+  const atEnd = main.scrollTop > 0 && main.scrollTop + main.clientHeight >= main.scrollHeight - 2;
+  const current = cards.find(c => c.dataset.start === jumpedTo)
+    ?? (atEnd ? cards[cards.length - 1] : cards.find(c => c.getBoundingClientRect().bottom > line));
+  const date = current ? new Date(Number(current.dataset.start)) : new Date();
+  const month = monthTitle(date);
+  if (box.dataset.month !== month) {
+    box.dataset.month = month;
+    const entries = cards.map(c => ({ session: { startTime: Number(c.dataset.start) } }));
+    // Earlier and Later go to the newest session of the next month that has any
+    const months = cards.map(c => monthTitle(new Date(Number(c.dataset.start))));
+    const first = months.indexOf(month);
+    const older = cards[months.lastIndexOf(month) + 1];
+    const newer = first > 0 ? cards[months.indexOf(months[first - 1])] : null;
+    const nav = (card, text, label) => `<button class="history-btn" data-history="month" data-value="${card?.dataset.start ?? ''}" aria-label="${label}" ${card ? '' : 'disabled'}>${text}</button>`;
+    box.innerHTML = `<div class="month-header"><div class="month-name">${month}</div><div class="month-nav">${nav(older, '&lt;', 'Earlier')}${nav(newer, '&gt;', 'Later')}</div></div>${calendarHtml(date, entries)}`;
   }
-
-  return `
-    <div class="month-header">
-      <div class="month-name">${monthName}</div>
-      <div class="month-nav">
-        <button onclick="navMonth(-1)">&lt;</button>
-        <button onclick="navMonth(1)">&gt;</button>
-      </div>
-    </div>
-    <div class="cal-grid">
-      <div class="cal-dow">S</div><div class="cal-dow">M</div><div class="cal-dow">T</div><div class="cal-dow">W</div><div class="cal-dow">T</div><div class="cal-dow">F</div><div class="cal-dow">S</div>
-      ${cells}
-    </div>
-    <div class="month-stats">
-      <div class="stat"><div class="num">${monthSessions.length}</div><div class="lbl">sessions</div></div>
-      <div class="stat"><div class="num">${fmtTimeLong(totalSec)}</div><div class="lbl">total time</div></div>
-      <div class="stat"><div class="num">${monthSessions.filter(coreNote).length} / ${monthSessions.length}</div><div class="lbl">with core</div></div>
-    </div>
-  `;
+  const day = main.scrollTop > 40 && current ? dayKey(date) : null;
+  box.querySelectorAll('.cal-day.worked').forEach(b => b.classList.toggle('current', b.dataset.value === day));
+}
+function scrollToCard(matches) {
+  const card = [...document.querySelectorAll('#history-main .session-card')].find(matches);
+  if (!card) return;
+  const main = document.getElementById('history-main');
+  jumpedTo = card.dataset.start;
+  main.scrollTo({ top: main.scrollTop + card.getBoundingClientRect().top - main.getBoundingClientRect().top - 40, behavior: 'smooth' });
 }
 
-function navMonth(delta) {
-  calMonth += delta;
-  if (calMonth < 0) { calMonth = 11; calYear--; }
-  if (calMonth > 11) { calMonth = 0; calYear++; }
-  historyView.dayFilter = null;  // the filter is scoped to a month; don't carry it across
-  renderHistory();
-}
-
+// ---- Dates ----
 // Counts midnights passed, not 24-hour periods. Rounding covers the 23- and 25-hour
 // days when the clocks change.
 function calendarDaysAgo(date) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  return Math.round((today - day) / (1000 * 60 * 60 * 24));
+  return Math.round((today - day) / DAY_MS);
+}
+function shortDate(ts) {
+  const d = new Date(ts);
+  const thisYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('default', { month: 'short', day: 'numeric', ...(thisYear ? {} : { year: 'numeric' }) });
+}
+function sessionDate(ts) {
+  const d = new Date(ts);
+  const ago = calendarDaysAgo(d);
+  if (ago === 0) return 'Today';
+  if (ago === 1) return 'Yesterday';
+  return `${d.toLocaleDateString('default', { weekday: 'short' })}, ${shortDate(ts)}`;
 }
 
-function renderSessionList() {
-  const f = historyView.dayFilter;
-  let items = [];
-  if (inSession() && (!f || sameDay(STATE.sessionStart, f.day, f.month, f.year))) {
-    const dur = Math.floor((Date.now() - STATE.sessionStart) / 1000);
-    const totalSets = STATE.setsThisSession.length;
-    const exercises = new Set(STATE.setsThisSession.map(s => s.exercise)).size;
-    items.push(`
-      <div class="session-card active clickable" onclick="openSessionDetail('current')" title="View sets">
-        <div class="session-card-head">
-          <span class="session-card-name">${escapeHtml(STATE.sessionName || 'Current session')}</span>
-          <span class="session-card-dur">IN PROGRESS</span>
-        </div>
-        <div class="session-card-meta">${plural(exercises, 'exercise')} · ${plural(totalSets, 'set')} · ${fmtTimeLong(dur)}</div>
-        ${coreLineHtml({ core: { note: STATE.sessionCore } })}
-      </div>
-    `);
-  }
-  let sorted = [...history].sort((a,b) => b.startTime - a.startTime);
-  sorted = f ? sorted.filter(s => sameDay(s.startTime, f.day, f.month, f.year)) : sorted.slice(0, 20);
-  items = items.concat(sorted.map(s => {
-    const d = new Date(s.startTime);
-    let dateStr;
-    const diffDays = calendarDaysAgo(d);
-    if (diffDays === 0) dateStr = 'Today';
-    else if (diffDays === 1) dateStr = 'Yesterday';
-    else if (diffDays < 7) dateStr = d.toLocaleDateString('default', { weekday: 'long' });
-    else dateStr = d.toLocaleDateString('default', { month: 'short', day: 'numeric' });
-    const exCount = new Set(s.sets.map(x => x.exercise)).size;
-    const totalVol = s.sets.reduce((sum, x) => sum + ((x.weight || 0) * (x.reps || 0)), 0);
+// ============== FILL IN CORE FROM NOTES ==============
+// Before there was a Core field, core went in the notes. This offers, once, to copy it over:
+// Settings lists the sessions whose notes seem to mention core, with a suggestion for each to
+// check or change. Only what's checked is saved, and the notes themselves never change.
+const CORE_GUESSES = [
+  [/pl[ai]nk/, 'planks'],
+  [/(^|[^a-z]|ab+|crunch)bal[lzx]/, 'ab ball'], // the first part leaves out basketball
+  [/floor|\bmat\b/, 'floor abs'],
+  [/leg (lift|raise)/, 'leg lifts'],
+  [/dead ?bug/, 'dead bugs'],
+  [/hollow/, 'hollow hold'],
+  [/sit-? ?up/, 'sit-ups'],
+];
+
+// Suggests core text for a note, or null if it doesn't seem to mention any
+function guessCore(note) {
+  const text = String(note || '').toLowerCase();
+  if (/\bno (abs?|core)\b/.test(text)) return null;
+  const mentionsAbs = /\babs?\b|\bcore\b/.test(text);
+  let found = CORE_GUESSES.filter(([pattern, name]) => pattern.test(text) && (name !== 'floor abs' || mentionsAbs)).map(([, name]) => name);
+  if (found.length === 0 && /crunch/.test(text)) found = ['crunches'];
+  if (found.length === 0 && mentionsAbs) found = ['abs'];
+  if (found.length === 0) return null;
+  if (found.length > 1) return found.join(', ');
+  const setsAndReps = text.match(/(\d+)\s*[x×]\s*(\d+s?)/);
+  if (setsAndReps) return `${found[0]} ${setsAndReps[1]}×${setsAndReps[2]}`;
+  const rounds = text.match(/(\d+(?:\.\d+)?(?:-\d+)?)\s*[x×]/)?.[1] ?? text.match(/[x×]\s*(\d+(?:\.\d+)?)/)?.[1];
+  return rounds ? `${found[0]} ×${rounds}` : found[0];
+}
+
+const fillDrafts = new Map(); // startTime -> { on, text }, so closing the dialog keeps changes
+function coreFillCandidates() {
+  if (SETTINGS.coreFilled) return [];
+  return [...history].sort((a, b) => b.startTime - a.startTime)
+    .filter(s => !coreNote(s))
+    .map(s => ({ session: s, guess: guessCore(s.notes) }))
+    .filter(c => c.guess);
+}
+function renderFillCoreButton() {
+  const button = document.getElementById('fill-core-btn');
+  const n = coreFillCandidates().length;
+  button.hidden = n === 0;
+  button.textContent = `Fill in core from past notes (${plural(n, 'session')})`;
+}
+function openFillCore() {
+  document.getElementById('fill-core-list').innerHTML = coreFillCandidates().map(({ session, guess }) => {
+    const { on, text } = fillDrafts.get(session.startTime) ?? { on: true, text: guess };
     return `
-      <div class="session-card clickable" onclick="openSessionDetail(${s.startTime})" title="View sets">
-        <div class="session-card-head">
-          <span class="session-card-name">${dateStr} · ${escapeHtml(s.name || 'Untitled')}</span>
-          <span class="session-card-dur">${fmtTimeLong(s.duration)}</span>
-        </div>
-        <div class="session-card-meta">${plural(exCount, 'exercise')} · ${plural(s.sets.length, 'set')}${totalVol > 0 ? ` · ${totalVol.toLocaleString()} ${SETTINGS.unit}` : ''}</div>
-        ${coreLineHtml(s)}
-        ${s.notes ? `<div class="session-card-note">"${escapeHtml(s.notes)}"</div>` : ''}
+      <div class="fill-row" data-start="${Number(session.startTime)}">
+        <input type="checkbox" ${on ? 'checked' : ''} aria-label="Fill in ${shortDate(session.startTime)}" onchange="countFillCore()" />
+        <div class="fill-note"><b>${shortDate(session.startTime)}</b> "${escapeHtml(session.notes)}"</div>
+        <input class="modal-input" value="${escapeHtml(text)}" aria-label="Core for ${shortDate(session.startTime)}" autocomplete="off" />
       </div>
     `;
+  }).join('');
+  countFillCore();
+  closeModal('settings-modal');
+  openModal('fill-core-modal');
+}
+function fillCoreRows() {
+  return [...document.querySelectorAll('.fill-row')].map(row => ({
+    startTime: Number(row.dataset.start),
+    on: row.querySelector('[type="checkbox"]').checked,
+    text: row.querySelector('.modal-input').value,
   }));
-  const head = f
-    ? `<div class="list-head"><button class="detail-back" onclick="clearDayFilter()">&larr; All</button><span>${new Date(f.year, f.month, f.day).toLocaleDateString('default', { weekday: 'long', month: 'short', day: 'numeric' })}</span></div>`
-    : `<div class="list-head">Recent sessions</div>`;
-  const empty = f ? 'No sessions on this day.' : 'No sessions yet.';
-  return `${head}<div class="session-list">${items.join('') || `<div class="empty-history">${empty}</div>`}</div>`;
+}
+function countFillCore() {
+  const n = fillCoreRows().filter(r => r.on).length;
+  const save = document.getElementById('fill-core-save');
+  save.textContent = `Fill in ${plural(n, 'session')}`;
+  save.disabled = n === 0;
+}
+function keepFillDrafts() {
+  fillCoreRows().forEach(({ startTime, on, text }) => fillDrafts.set(startTime, { on, text }));
+}
+function saveFillCore() {
+  const rows = fillCoreRows().filter(r => r.on);
+  if (rows.length === 0) return;
+  rows.forEach(({ startTime, text }) => {
+    const session = history.find(s => s.startTime === startTime);
+    if (session) setCoreNote(session, coreItems(text).join(', '));
+  });
+  saveHistory();
+  SETTINGS.coreFilled = true;
+  saveSettings();
+  closeModal('fill-core-modal');
 }
 
 // ============== END SESSION ==============
@@ -2862,16 +3301,34 @@ function importData(e) {
   reader.onload = (ev) => {
     try {
       const data = JSON.parse(ev.target.result);
-      if (Array.isArray(data)) {
-        history = data;
-        saveHistory();
-        alert('Imported ' + data.length + ' sessions.');
-      }
+      if (!Array.isArray(data)) throw new Error('Not a list of sessions');
+      alert(mergeSessions(data));
+      renderFillCoreButton();
     } catch (err) {
-      alert('Could not parse file. Only JSON exports are importable.');
+      alert('Could not read that file, so nothing was imported. Only JSON exports from this app can be imported.');
     }
   };
   reader.readAsText(file);
+  e.target.value = ''; // so the same file can be chosen again
+}
+
+// Adds the sessions this browser doesn't have, going by start time. The ones it does have stay
+// as they are. Returns a message saying what happened.
+function mergeSessions(data) {
+  const usable = data.filter(s => s && Number.isFinite(s.startTime) && Array.isArray(s.sets) && s.sets.every(x => x && typeof x === 'object'));
+  const known = new Set(history.map(s => s.startTime));
+  const added = usable.filter(s => !known.has(s.startTime) && known.add(s.startTime));
+  if (added.length > 0) {
+    history = [...history, ...added].sort((a, b) => a.startTime - b.startTime);
+    saveHistory();
+  }
+  const already = usable.length - added.length;
+  const unreadable = data.length - usable.length;
+  return [
+    `Added ${plural(added.length, 'session')}.`,
+    already > 0 ? `${already} already here ${already === 1 ? 'was' : 'were'} left as ${already === 1 ? 'it is' : 'they are'}.` : '',
+    unreadable > 0 ? `${unreadable} couldn't be read and ${unreadable === 1 ? 'was' : 'were'} skipped.` : '',
+  ].filter(Boolean).join(' ');
 }
 
 // ============== KEYBOARD ==============
@@ -2946,6 +3403,7 @@ const MODAL_SUBMIT = {
   'notes-modal': saveNotes,
   'end-modal': endSession,
   'history-modal': saveSessionEdit,
+  'fill-core-modal': () => {}, // a long list: only the button saves it
 };
 
 // What to save when a modal is closed without submitting it
@@ -2953,6 +3411,7 @@ const MODAL_KEEP_DRAFT = {
   'notes-modal': keepNotesDraft,
   'end-modal': keepEndDraft,
   'history-modal': keepSessionEdit,
+  'fill-core-modal': keepFillDrafts,
 };
 
 // Wake lock on visibility change

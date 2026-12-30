@@ -19,7 +19,7 @@ const STYLES = 'src/styles.css';
 // state loads the saved settings and history as soon as it runs.
 const SCRIPTS = [
   'defaults', 'storage', 'state', 'time', 'device', 'render', 'session', 'live-session',
-  'config', 'modals', 'core', 'history', 'end-session', 'export-import', 'keyboard', 'start',
+  'config', 'modals', 'core', 'progress', 'history', 'fill-core', 'end-session', 'export-import', 'keyboard', 'start',
 ].map((name) => `src/js/${name}.js`);
 
 function build() {

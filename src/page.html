@@ -31,18 +31,18 @@
       </span>
     </div>
     <div class="header-right">
-      <button class="header-btn" onclick="openHistory()">
+      <button class="header-btn" onclick="openHistory()" aria-label="History">
         <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
         <span class="btn-label">History</span>
       </button>
-      <button class="header-btn" onclick="openNotes()">
+      <button class="header-btn" onclick="openNotes()" aria-label="Notes">
         <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg>
         <span class="btn-label">Notes</span>
       </button>
-      <button class="header-btn icon-only gear" onclick="openSettings()">
+      <button class="header-btn icon-only gear" onclick="openSettings()" aria-label="Settings">
         <svg class="icon" viewBox="0 0 24 24" style="width:22px;height:22px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
-      <button id="end-btn" class="header-btn end" style="display:none;" onclick="confirmEndSession()">
+      <button id="end-btn" class="header-btn end" style="display:none;" onclick="confirmEndSession()" aria-label="End">
         <svg class="icon" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
         <span class="btn-label">End</span>
       </button>
@@ -140,6 +140,7 @@
         <input type="file" id="import-file" style="display:none;" accept=".json" onchange="importData(event)" />
       </div>
       <div style="margin-top:10px;">
+        <button id="fill-core-btn" class="modal-btn secondary" style="width:100%; margin-bottom:10px;" onclick="openFillCore()" hidden></button>
         <button class="modal-btn secondary" style="width:100%; color:var(--red);" onclick="resetSettings()">Reset to defaults</button>
       </div>
     </div>
@@ -165,13 +166,18 @@
 
 <!-- HISTORY MODAL -->
 <div id="history-modal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'history-modal')">
-  <div class="modal" style="max-width: 800px;">
+  <div class="modal history">
     <div class="modal-header">
       <div class="modal-title">History</div>
+      <div id="history-range" class="seg-group" role="group" aria-label="Time range"></div>
       <button class="modal-close" onclick="dismissModal('history-modal')" aria-label="Close" title="Close (Esc)">✕</button>
     </div>
-    <div id="history-content" class="history-grid"></div>
+    <div class="history-body">
+      <div id="history-side"></div>
+      <div id="history-main"></div>
+    </div>
   </div>
+  <div id="history-tip" hidden></div>
 </div>
 
 <!-- NOTES MODAL -->
@@ -186,6 +192,22 @@
     <textarea id="notes-textarea" class="modal-textarea" style="min-height: 140px;" placeholder="Felt strong today, tweaked left shoulder…"></textarea>
     <div class="modal-actions">
       <button class="modal-btn primary" onclick="saveNotes()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- FILL IN CORE MODAL -->
+<div id="fill-core-modal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'fill-core-modal')">
+  <div class="modal" style="max-width: 640px;">
+    <div class="modal-header">
+      <div class="modal-title">Fill in core</div>
+      <button class="modal-close" onclick="dismissModal('fill-core-modal')" aria-label="Close" title="Close (Esc)">✕</button>
+    </div>
+    <p class="fill-intro">These past notes seem to mention core. Fix any suggestion that's wrong and uncheck the ones to skip. Your notes won't change. You can do this once.</p>
+    <div id="fill-core-list"></div>
+    <div class="modal-actions fill-actions">
+      <button class="modal-btn secondary" onclick="dismissModal('fill-core-modal')">Not now</button>
+      <button id="fill-core-save" class="modal-btn primary" onclick="saveFillCore()"></button>
     </div>
   </div>
 </div>

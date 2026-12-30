@@ -24,6 +24,12 @@ function coreItems(...notes) {
 }
 function sameCoreItem(a, b) { return a.toLowerCase() === b.toLowerCase(); }
 
+// What kinds of core a session had, without the sets and reps: "Plank 2×45s" is "plank"
+function coreKinds(session) {
+  return coreItems(...coreItems(coreNote(session)).map(item =>
+    item.toLowerCase().replace(/\S*\d\S*|(?<=\s|^)[x×](?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim() || item.toLowerCase()));
+}
+
 function recentCoreItems() {
   const newestFirst = [...history].sort((a, b) => b.startTime - a.startTime);
   return coreItems(...newestFirst.map(coreNote)).slice(0, RECENT_CORE_LIMIT);
