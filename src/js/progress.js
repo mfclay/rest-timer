@@ -53,7 +53,20 @@ function measureLifts(entries) {
   }));
   return [...exercises.values()].sort((a, b) => b.days.size - a.days.size);
 }
-function setText(set, bodyweight) { return bodyweight ? plural(set.reps, 'rep') : `${set.weight} × ${set.reps}`; }
+// Reps are violet everywhere in History, so they're never mistaken for the weight.
+// The tag is tspan inside the chart.
+function repsHtml(reps, tag = 'span') { return `<${tag} class="reps"><${tag} class="times">×</${tag}>${escapeHtml(reps ?? '—')}</${tag}>`; }
+function setHtml(set, bodyweight, tag = 'span') {
+  return bodyweight
+    ? `<${tag} class="set"><${tag} class="reps">${escapeHtml(set.reps ?? '—')}</${tag}> ${set.reps === 1 ? 'rep' : 'reps'}</${tag}>`
+    : `<${tag} class="set">${escapeHtml(set.weight ?? '—')} ${repsHtml(set.reps, tag)}</${tag}>`;
+}
+// One exercise's list has room to put the reps above the weight
+function setTileHtml(set, bodyweight) {
+  return bodyweight
+    ? `<span class="set-tile"><span class="reps">${set.reps}</span> <span class="load">${set.reps === 1 ? 'rep' : 'reps'}</span></span>`
+    : `<span class="set-tile">${repsHtml(set.reps)} <span class="load">${set.weight} ${SETTINGS.unit}</span></span>`;
+}
 
 // ---- Weekly grid ----
 // rows: [{ name, action, value, count(entry), unit }]. A row with an action is a button.
@@ -92,7 +105,7 @@ function weekGridHtml(entries, rows, from) {
 }
 
 // ---- Chart ----
-// points: [{ time, value, label, detail }], oldest first
+// points: [{ time, value, label, tip, detail }], oldest first. label is SVG, tip and detail are HTML.
 function progressChartHtml(points, { width, from, title, zeroBased }) {
   const height = 200;
   const pad = { left: 44, right: 64, top: 24, bottom: 24 };
@@ -134,9 +147,9 @@ function progressChartHtml(points, { width, from, title, zeroBased }) {
   // Name the last point, and the highest if it's far enough away to have room
   const latest = points[points.length - 1];
   const peak = points.reduce((a, b) => (b.value > a.value ? b : a));
-  let labels = `<text class="chart-label" x="${n(x(latest.time) + 9)}" y="${n(y(latest.value) + 4)}">${escapeHtml(latest.label)}</text>`;
+  let labels = `<text class="chart-label" x="${n(x(latest.time) + 9)}" y="${n(y(latest.value) + 4)}">${latest.label}</text>`;
   if (x(latest.time) - x(peak.time) > 70) {
-    labels += `<text class="chart-label" text-anchor="middle" x="${n(Math.max(pad.left + 24, x(peak.time)))}" y="${n(y(peak.value) - 10)}">${escapeHtml(peak.label)}</text>`;
+    labels += `<text class="chart-label" text-anchor="middle" x="${n(Math.max(pad.left + 24, x(peak.time)))}" y="${n(y(peak.value) - 10)}">${peak.label}</text>`;
   }
   const spots = escapeHtml(JSON.stringify(points.map(p => ({ ...p, x: x(p.time) }))));
   return `<svg class="progress-chart" viewBox="0 0 ${width} ${height}" height="${height}" role="img" aria-label="${escapeHtml(title)}. Every value is in the list below." data-spots="${spots}">
@@ -144,9 +157,9 @@ function progressChartHtml(points, { width, from, title, zeroBased }) {
 }
 
 // ---- Tooltip, for the grid's cells and the chart ----
-function showHistoryTip(title, sub, x, y, below) {
+function showHistoryTip(titleHtml, subHtml, x, y, below) {
   const tip = document.getElementById('history-tip');
-  tip.innerHTML = `<b>${escapeHtml(title)}</b>${escapeHtml(sub)}`;
+  tip.innerHTML = `<b>${titleHtml}</b>${subHtml}`;
   tip.hidden = false;
   const left = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, x - tip.offsetWidth / 2));
   const above = y - tip.offsetHeight - 14;
@@ -166,14 +179,14 @@ function trackHistoryTip(e) {
   const cell = e.target.closest('[data-tip]');
   const chart = e.target.closest('.progress-chart');
   if (cell) {
-    showHistoryTip(cell.dataset.tip, cell.dataset.tipSub, e.clientX, e.clientY);
+    showHistoryTip(escapeHtml(cell.dataset.tip), escapeHtml(cell.dataset.tipSub), e.clientX, e.clientY);
   } else if (chart) {
     const spot = nearestSpot(chart, e.clientX);
     const cross = chart.querySelector('.chart-cross');
     cross.setAttribute('x1', spot.x);
     cross.setAttribute('x2', spot.x);
     cross.setAttribute('visibility', 'visible');
-    showHistoryTip(spot.label, `${shortDate(spot.time)}: ${spot.detail}`, e.clientX, chart.getBoundingClientRect().bottom, true);
+    showHistoryTip(spot.tip, `${shortDate(spot.time)}: ${spot.detail}`, e.clientX, chart.getBoundingClientRect().bottom, true);
   } else {
     hideHistoryTip();
   }

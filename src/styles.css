@@ -13,6 +13,7 @@
     --amber: #F2B84B;
     --red: #E15A5A;
     --blue: #5B8DEF;
+    --violet: #A99BFF;
     --selected: #2b3247;
     --selected-border: #3a4360;
     --radius: 10px;
@@ -723,11 +724,12 @@
   button.week-row:hover .week-go { opacity: 1; }
 
   /* One exercise */
-  .focus-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
-  .focus-head h2 { font-size: 17px; font-weight: 500; margin-right: auto; }
+  .focus-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 10px 0 16px; }
+  .focus-head h2 { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin-right: auto; overflow-wrap: anywhere; }
   .progress-chart { display: block; width: 100%; margin-bottom: 22px; cursor: pointer; }
   .progress-chart text { font-size: 11px; fill: var(--text-dim); }
   .progress-chart .chart-label { font-size: 12px; fill: var(--text); }
+  .chart-label .reps { fill: var(--violet); }
   .chart-grid { stroke: var(--border); }
   .chart-cross { stroke: rgba(255,255,255,0.3); }
   .chart-line { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -766,9 +768,16 @@
   .lift-name { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.lift-name:hover, button.detail-group-name:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   .lift-sets { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; text-align: right; white-space: nowrap; }
-  .lifts.one .lift-name { flex-shrink: 0; }
-  .lifts.one .lift-sets { white-space: normal; }
-  .lifts.one .lift-sets span { white-space: nowrap; margin-left: 10px; }
+  .lifts.one .lift { align-items: center; gap: 14px; }
+  .lift-count { width: 44px; flex-shrink: 0; font-size: 12px; color: var(--text-dim); }
+  .set-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; font-family: 'JetBrains Mono', monospace; }
+  .set-tile { display: flex; flex-direction: column; align-items: center; min-width: 58px; padding: 5px 6px 6px; border-radius: 8px; background: var(--bg-card); line-height: 1.25; }
+  .set-tile .reps { font-size: 18px; }
+  .set-tile .load { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .set { white-space: nowrap; }
+  .reps { color: var(--violet); font-weight: 600; }
+  .times { font-size: 0.85em; opacity: 0.7; margin-right: 0.08em; }
+  .set-tile .times, .stat .times { font-size: 0.7em; }
   .lift-trend { width: 12px; flex-shrink: 0; text-align: center; font-size: 10px; color: var(--text-dim); }
   .lift-trend.up { color: var(--green); }
   .best-yet { background: rgba(93,202,165,0.18); border-radius: 4px; padding: 1px 6px; font-size: 11px; white-space: nowrap; }
@@ -1117,6 +1126,10 @@
     .phone-totals .history-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; }
     .phone-totals .stat { background: var(--bg-card); border-radius: var(--radius); padding: 10px 12px; }
     .stat .num { font-size: 17px; }
+    .focus-head h2 { flex: 1 0 100%; font-size: 27px; }
+    .lift-count { display: none; }
+    .lifts.one .lift { gap: 10px; }
+    .set-tile { min-width: 50px; }
     .week-row { grid-template-columns: 96px minmax(0, 1fr) 8px; gap: 6px; padding: 5px 0; }
     .week-cells { gap: 1px; }
     .week-cells i { height: 18px; }

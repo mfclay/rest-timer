@@ -35,7 +35,7 @@ test('a session opens in place to show every set, and closes again', async ({ ap
   await app.page.locator('.session-card').click({ position: { x: 5, y: 45 } }); // anywhere on the card
   await expect(app.page.locator('.detail-notes')).toContainText('heavy');
   await expect(app.page.locator('.detail-group')).toContainText('1 set · 675 lb');
-  await expect(app.page.locator('.detail-set')).toHaveText(/135 × 5\s*rest 01:00/);
+  await expect(app.page.locator('.detail-set')).toHaveText(/135 ×5\s*rest 01:00/);
   await app.page.locator('.detail-group').click(); // reading it doesn't close it
   await expect(app.page.locator('.detail-group')).toBeVisible();
   await app.page.locator('.session-card-head').click();
@@ -93,7 +93,7 @@ test('compares each best set with the time before', async ({ app }) => {
     lift('2026-12-18T09:00:00', 'Bench', '90x11'), // better than last time, but not the best yet
   ] } });
   await openHistory(app);
-  await expect(app.page.locator('.lift-sets')).toHaveText(['90 × 11', '90 × 10', '90 × 12', '100 × 5', '100 × 5']);
+  await expect(app.page.locator('.lift-sets')).toHaveText(['90 ×11', '90 ×10', '90 ×12', '100 ×5', '100 ×5']);
   await expect(app.page.locator('.lift-trend')).toHaveText(['▲', '▼', '▲', '=', '']);
   await expect(app.page.locator('.best-yet')).toHaveCount(1);
   await expect(app.page.locator('.session-card').nth(2)).toContainText('Best yet');
@@ -105,6 +105,7 @@ test('an exercise without weight is measured by reps', async ({ app }) => {
   await expect(app.page.locator('.lift-sets')).toHaveText(['9 reps', '8 reps']);
   await expect(app.page.locator('.lift-trend').first()).toHaveText('▲');
   await app.page.locator('.week-row', { hasText: 'Pullup' }).click();
+  await expect(app.page.locator('.set-tiles')).toHaveText([/^9\s*reps\s*9\s*reps$/, /^8\s*reps\s*6\s*reps$/]); // no weight, so no ×
   await app.page.getByRole('button', { name: 'Total reps' }).click();
   await expect(app.page.locator('.chart-label').first()).toHaveText('18 reps');
 });
@@ -118,15 +119,15 @@ test('picking an exercise narrows the chart, calendar and list to it', async ({ 
   await expect(app.page.locator('#history-side .cal-day.worked')).toHaveText(['1', '2', '8', '9']);
   await app.page.locator('.week-row', { hasText: 'Bench' }).click();
   await expect(app.page.locator('.focus-head h2')).toHaveText('Bench');
-  await expect(app.page.locator('.stat-tiles .stat')).toHaveText([/90 × 12\s*last time, Dec 8/, /100 × 10\s*all-time best, Dec 1/, /2\s*sessions in this range/]);
+  await expect(app.page.locator('.stat-tiles .stat')).toHaveText([/90 ×12\s*last time, Dec 8/, /100 ×10\s*all-time best, Dec 1/, /2\s*sessions in this range/]);
   await expect(app.page.locator('.chart-dot')).toHaveCount(2);
   await expect(app.page.locator('#history-side .cal-day.worked')).toHaveText(['1', '8']);
-  await expect(app.page.locator('.lift-sets')).toHaveText([/90 × 10\s*90 × 12/, '100 × 10']);
+  await expect(app.page.locator('.set-tiles')).toHaveText([/×10\s*90 lb\s*×12\s*90 lb/, /×10\s*100 lb/]);
   await range(app, 'All');
   await expect(app.page.locator('.chart-dot')).toHaveCount(3);
   await expect(app.page.locator('.chart-line')).toHaveCount(1); // no line across the long break
   await app.page.locator('.progress-chart').hover();
-  await expect(app.page.locator('#history-tip')).toBeVisible();
+  await expect(app.page.locator('#history-tip')).toHaveText('100 ×10Dec 1: 100 ×10');
   await app.page.getByRole('button', { name: 'Everything' }).click();
   await expect(app.page.locator('.session-card')).toHaveCount(5);
   // The name on a card does the same
@@ -198,6 +199,8 @@ test('an exercise name with quotes and markup works everywhere in History', asyn
   const name = `Farmer's "carry" \\ <img src=x>`;
   await app.open({ store: { 'rt-history': [lift('2026-12-20T09:00:00', name, '50x10'), lift('2026-12-22T09:00:00', name, '55x10')] } });
   await openHistory(app);
+  await app.page.locator('.week-row i.level-1').first().hover();
+  await expect(app.page.locator('#history-tip')).toContainText(name);
   await app.page.locator('.week-row', { hasText: 'Farmer' }).click();
   await expect(app.page.locator('.focus-head h2')).toHaveText(name);
   await expect(app.page.locator('.chart-dot')).toHaveCount(2);

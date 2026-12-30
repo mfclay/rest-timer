@@ -176,10 +176,15 @@ One dialog, with a time range (4 weeks, 3 months, All) that applies to everythin
 - **Weekly grid**: a row per exercise and a cell per week, brighter for more sets. Exercises done
   on only one day are behind "Show N more". Core has a row too.
 - **One exercise**: clicking its row, or its name on a card, narrows the calendar and list to it
-  and replaces the grid with a chart. Core opens a grid of its kinds instead.
+  and replaces the grid with a chart. Each set is a tile, with the reps above the weight. Core opens
+  a grid of its kinds instead.
 - **Sessions**: a card shows each exercise's best set and whether it beat the last time (▲ = ▼).
   Clicking a card opens it in place, with every set and rest, and buttons to edit core and notes or
   delete the session. Sets can't be edited. The session in progress is included.
+
+**Reps are violet everywhere in History**, with a small × in front (`30 ×12`), so they aren't mistaken
+for the weight. `setHtml()` and `setTileHtml()` in `progress.js` write them. Use violet for nothing
+else. Green means progress.
 
 **Best set** compares sets by estimated one-rep max (Epley: weight × (1 + reps ÷ 30)), so 90 × 12
 beats 90 × 10. An exercise never done with weight is compared by reps. The chart's line breaks
@@ -289,7 +294,7 @@ Frequencies are hardcoded in `chimeTarget()` and `chimeOver()`.
 - **One file ships, many files are edited.** `index.html` still opens with a double-click and is hosted as is. The build only joins files: no bundler, no transpiling.
 - **No framework**. Vanilla JS, direct DOM manipulation through `render()` calls. State changes call `render()`, which re-renders the four chunks (state, config, header, rail).
 - **The bottom panel never swaps content based on mode** — this was an explicit fix from an earlier iteration. The session rail overlay replaced the old "recent sets" panel during lifting, so config can stay put.
-- **Color tokens** in `:root` (e.g., `--selected: #2b3247`, `--green`, `--amber`, `--red`, `--blue`). The selected button color is intentionally muted vs. the bright `--blue` used for input focus rings.
+- **Color tokens** in `:root` (e.g., `--selected: #2b3247`, `--green`, `--amber`, `--red`, `--blue`, `--violet`). The selected button color is intentionally muted vs. the bright `--blue` used for input focus rings.
 
 ---
 

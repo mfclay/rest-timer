@@ -50,7 +50,7 @@ whether they beat the last time.
 Pick an exercise to chart its progress. Sets are compared by estimated one-rep max, so extra reps
 count as progress even when the weight stays the same.
 
-![Progress for Bench: a chart of the best set in each session over three months](docs/images/exercise.png)
+![Progress for Bench: a chart of the best set in each session over three months, then every set with its reps and weight](docs/images/exercise.png)
 
 ## Your data
 
