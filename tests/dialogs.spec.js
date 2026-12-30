@@ -1,4 +1,4 @@
-import { test, expect } from './app.js';
+import { test, expect, session } from './app.js';
 
 test('shortcuts do nothing behind an open dialog', async ({ app }) => {
   await app.open();
@@ -78,4 +78,43 @@ test('the ✕ closes a dialog and keeps what was typed', async ({ app }) => {
     await app.page.locator(`#${id}`).getByRole('button', { name: 'Close' }).click();
     await expect(app.shown(id)).toHaveCount(0);
   }
+});
+
+test('a new custom exercise starts with its own weight, not the last one\'s', async ({ app }) => {
+  await app.open();
+  await app.page.evaluate(() => { selectExercise('Bench'); selectWeight(155); });
+  await app.page.locator('#exercise-grid .custom').click();
+  await app.page.fill('#custom-exercise-input', 'Dips');
+  await app.press('Enter');
+  expect(await app.state()).toMatchObject({ currentExercise: 'Dips', currentWeight: 25 });
+});
+
+test('names with quotes, backslashes and markup work in every button', async ({ app }) => {
+  const name = `Farmer's "carry" \\ <img src=x>`;
+  await app.open({ store: {
+    'rt-settings': { targets: { Row: 60, [name]: 60 }, quickWeights: { Row: [50], [name]: [40] } },
+    'rt-history': [session('2026-12-20T09:00:00', { name })],
+  } });
+  await app.page.locator('#exercise-grid .chunk', { hasText: 'Farmer' }).click();
+  expect(await app.state()).toMatchObject({ currentExercise: name, currentWeight: 40 });
+
+  await app.page.locator('#session-name-input').pressSequentially('farm');
+  await app.page.locator('.autocomplete-item').click();
+  await expect(app.page.locator('#session-name-input')).toHaveValue(name);
+  await app.page.locator('#session-name-input').blur();
+
+  await app.press('Space');
+  await app.press('Space');
+  await app.press('e');
+  await expect(app.page.locator('#edit-exercise-select')).toHaveValue(name);
+  await app.press('Escape');
+
+  await app.page.locator('.gear').click();
+  const row = app.page.locator('.settings-row', { hasText: 'Farmer' });
+  await row.locator('.target-input').fill('2:00');
+  await row.locator('.target-input').blur();
+  expect((await app.settings()).targets[name]).toBe(120);
+  await row.getByRole('button', { name: 'Remove' }).click();
+  expect(Object.keys((await app.settings()).targets)).toEqual(['Row']);
+  await expect(app.page.locator('img')).toHaveCount(0);
 });

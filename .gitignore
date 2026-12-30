@@ -7,4 +7,12 @@
 # Test tools and their output
 node_modules/
 test-results/
+test-results-lakebed/
 playwright-report/
+
+# Made by scripts/build-lakebed.mjs
+lakebed/shared/page.ts
+lakebed/favicon.svg
+
+# Server settings for the hosted version, such as whose account it is
+.env.lakebed.server

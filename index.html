@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
   Generated file: do not edit. Change the files in src/, then run: npm run build
-  Version: 1.5.0
-  Source hash: 8551d13f407e870ba6d9c4d1f6005254280ca71349998bc462b83722149b31ee
+  Version: 1.7.0
+  Source hash: 703228f34782955b600c3f367bd541f42beac6b1f8076b3fa7e8e440cb4329ab
 -->
 <html lang="en">
 <head>
@@ -10,6 +10,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Rest Timer</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Rest Timer">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0a0a0a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -823,6 +828,50 @@
   .fill-actions { position: sticky; bottom: -32px; margin: 0 -32px -32px; padding: 16px 32px; background: var(--bg-elev); border-top: 1px solid var(--border); }
   .modal-btn:disabled { opacity: 0.4; cursor: default; }
 
+  /* Backup, in Settings */
+  .backup-card { background: var(--bg-card); border-radius: var(--radius); padding: 14px 16px; }
+  .backup-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .backup-head .modal-btn { white-space: nowrap; }
+  .backup-title { font-size: 15px; font-weight: 500; margin-bottom: 2px; }
+  .backup-status { color: var(--text-muted); font-size: 13px; }
+  .backup-status.due { color: var(--amber); }
+  .backup-links { display: flex; gap: 20px; margin-top: 8px; }
+  .backup-links button { color: var(--text-muted); font-size: 13px; padding: 8px 0; }
+  .backup-links button:hover { color: var(--text); }
+
+  /* Sync needs signing in or isn't working. Not shown during a workout. */
+  .gear.attention { position: relative; }
+  .gear.attention::after { content: ''; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+  .app:has(.stage.interactive) .gear.attention::after { display: none; }
+
+  /* Importing a backup */
+  .import-date { color: var(--text-muted); font-size: 14px; margin: -16px 0 14px; }
+  .import-row { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border); font-size: 15px; line-height: 1.4; }
+  .import-row[hidden] { display: none; }
+  .import-row input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--green); }
+  .import-row small { display: block; color: var(--text-muted); font-size: 13px; }
+
+  /* A short message, like "Backed up" */
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 12px 18px;
+    border-radius: var(--radius);
+    background: var(--green);
+    color: #000;
+    font-size: 14px;
+    font-weight: 500;
+    transform: translateX(-50%);
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  #toast.show { opacity: 1; }
+
   /* Core workout */
   .core-add { position: relative; }
   .core-add .add-btn { position: absolute; right: 6px; top: 6px; bottom: 6px; padding: 0 14px; }
@@ -1239,12 +1288,27 @@
         </div>
       </div>
     </div>
+    <div id="sync-section" class="modal-section" hidden>
+      <div class="modal-section-label">Sync</div>
+      <div class="backup-card backup-head">
+        <div id="sync-status" class="backup-status"></div>
+        <button id="sync-button" class="modal-btn" onclick="syncButton()"></button>
+      </div>
+    </div>
     <div class="modal-section">
       <div class="modal-section-label">Data</div>
-      <div style="display:flex; gap:10px;">
-        <button class="modal-btn secondary" style="flex:1;" onclick="exportCSV()">Export CSV</button>
-        <button class="modal-btn secondary" style="flex:1;" onclick="exportJSON()">Export JSON</button>
-        <button class="modal-btn secondary" style="flex:1;" onclick="document.getElementById('import-file').click()">Import JSON</button>
+      <div class="backup-card">
+        <div class="backup-head">
+          <div>
+            <div class="backup-title">Backup</div>
+            <div id="backup-status" class="backup-status"></div>
+          </div>
+          <button class="modal-btn primary" onclick="backUp()">Back up</button>
+        </div>
+        <div class="backup-links">
+          <button onclick="document.getElementById('import-file').click()">Restore a backup</button>
+          <button onclick="exportCSV()">Export CSV</button>
+        </div>
         <input type="file" id="import-file" style="display:none;" accept=".json" onchange="importData(event)" />
       </div>
       <div style="margin-top:10px;">
@@ -1316,6 +1380,29 @@
     <div class="modal-actions fill-actions">
       <button class="modal-btn secondary" onclick="dismissModal('fill-core-modal')">Not now</button>
       <button id="fill-core-save" class="modal-btn primary" onclick="saveFillCore()"></button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div id="import-modal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'import-modal')">
+  <div class="modal" style="max-width: 460px;">
+    <div class="modal-header">
+      <div class="modal-title">Import this backup?</div>
+      <button class="modal-close" onclick="dismissModal('import-modal')" aria-label="Close" title="Close (Esc)">✕</button>
+    </div>
+    <p id="import-date" class="import-date"></p>
+    <label class="import-row">
+      <input type="checkbox" id="import-sessions" onchange="updateImportButton()" />
+      <span><span id="import-count"></span><small id="import-about"></small></span>
+    </label>
+    <label id="import-settings-row" class="import-row">
+      <input type="checkbox" id="import-settings" onchange="updateImportButton()" />
+      <span>Exercises, weights, rest targets and settings<small>Replaces the ones on this device.</small></span>
+    </label>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" onclick="dismissModal('import-modal')">Cancel</button>
+      <button id="import-save" class="modal-btn primary" onclick="runImport()">Import</button>
     </div>
   </div>
 </div>
@@ -1415,11 +1502,13 @@
   </div>
 </div>
 
+<div id="toast" role="status"></div>
+
 <script>
 // Shown in Settings, under Data, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
-const APP_VERSION = '1.5.0';
-const APP_BUILD = '8551d13';
+const APP_VERSION = '1.7.0';
+const APP_BUILD = '703228f';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
@@ -1429,6 +1518,8 @@ const DEFAULT_QUICK_WEIGHTS = { lb: [25, 30, 35, 40, 45, 50], kg: [25, 30, 35, 4
 const DEFAULT_REST_SECONDS = 60;
 // How far past the target a rest goes before it turns amber and the second chime plays
 const OVER_REST_SECONDS = 15;
+// How long a message like "Backed up" stays on screen
+const TOAST_MS = 4000;
 
 const DEFAULT_SETTINGS = {
   globalRest: null,
@@ -1471,6 +1562,9 @@ const DEFAULT_SETTINGS = {
 const SETTINGS_KEY = 'rt-settings';
 const HISTORY_KEY = 'rt-history';
 const LIVE_KEY = 'rt-live';
+const BACKUP_KEY = 'rt-last-backup'; // when, in milliseconds
+const DELETED_KEY = 'rt-deleted'; // startTime -> when it was deleted
+const SYNC_KEY = 'rt-sync'; // { userId, on }: the account this device syncs with
 
 const unreadableData = []; // filled by readStored, reported once after the first render
 
@@ -1498,11 +1592,31 @@ function loadSettings() {
   const stored = readStored(SETTINGS_KEY, 'settings', v => v !== null && typeof v === 'object' && !Array.isArray(v));
   return { ...structuredClone(DEFAULT_SETTINGS), ...stored };
 }
-function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }
+// The time to put on a change. Always later than the version it replaces, even if that came from a
+// device whose clock is ahead, because the latest one wins when devices sync.
+function changedNow(previous = 0) { return Math.max(Date.now(), previous + 1); }
+
+function storeSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }
+function saveSettings() {
+  SETTINGS.updatedAt = changedNow(SETTINGS.updatedAt);
+  storeSettings();
+  sendChanges();
+}
 function loadHistory() {
   return readStored(HISTORY_KEY, 'workout history', Array.isArray) ?? [];
 }
-function saveHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+function storeHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+// Set updatedAt on any session that changed first, or other devices won't get the change
+function saveHistory() {
+  storeHistory();
+  sendChanges();
+}
+function loadDeleted() {
+  try { return JSON.parse(localStorage.getItem(DELETED_KEY)) ?? {}; } catch (e) { return {}; }
+}
+function storeDeleted() { localStorage.setItem(DELETED_KEY, JSON.stringify(deletedSessions)); }
+// Asks the browser not to clear this data when space runs low. It may say no.
+function keepStorage() { navigator.storage?.persist?.().catch(() => {}); }
 
 // The session in progress is saved on every change, so a reload (or the phone
 // dropping the tab between sets) picks up where it left off.
@@ -1568,6 +1682,7 @@ function inSession() { return STATE.mode !== MODE.READY; }
 
 const SETTINGS = loadSettings();
 let history = loadHistory();
+let deletedSessions = loadDeleted();
 let wakeLock = null;
 let timerInterval = null;
 let elapsedInterval = null;
@@ -1745,7 +1860,7 @@ function renderConfig() {
     items: Object.keys(SETTINGS.targets),
     activeValue: STATE.currentExercise,
     pageKey: 'exercise',
-    onSelect: (name) => `selectExercise('${escapeAttr(name)}')`,
+    onSelect: (name) => `selectExercise(${jsString(name)})`,
     customAction: `openModal('custom-exercise-modal'); setTimeout(()=>document.getElementById('custom-exercise-input').focus(), 50);`,
     formatLabel: (name) => escapeHtml(name),
   });
@@ -1856,7 +1971,8 @@ function renderSessionRail() {
 }
 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
-function escapeAttr(s) { return String(s).replace(/'/g, "\\'"); }
+// Any text as a string inside an inline handler: onclick="pick(${jsString(name)})"
+function jsString(s) { return escapeHtml(JSON.stringify(String(s))); }
 
 // Sensible starter weights for new exercises — user can customize as they go
 function defaultQuickWeights() {
@@ -1901,7 +2017,7 @@ function editSetByIndex(idx) {
   const exercises = Object.keys(SETTINGS.targets);
   const exSel = document.getElementById('edit-exercise-select');
   const exCustom = document.getElementById('edit-exercise-custom');
-  exSel.innerHTML = exercises.map(e => `<option value="${e}" ${e === set.exercise ? 'selected' : ''}>${e}</option>`).join('')
+  exSel.innerHTML = exercises.map(e => `<option value="${escapeHtml(e)}" ${e === set.exercise ? 'selected' : ''}>${escapeHtml(e)}</option>`).join('')
     + `<option value="__custom__">Custom…</option>`;
   if (set.exercise && !exercises.includes(set.exercise)) {
     exSel.value = '__custom__';
@@ -2150,6 +2266,11 @@ function discardStaleSession() {
 // the session or the history over this one.
 window.addEventListener('storage', (e) => {
   if (e.key === HISTORY_KEY) history = loadHistory();
+  if (e.key === DELETED_KEY) deletedSessions = loadDeleted();
+  if (e.key === SETTINGS_KEY && e.newValue !== null) {
+    Object.assign(SETTINGS, loadSettings());
+    render();
+  }
   if (e.key !== LIVE_KEY) return;
   closeStalePrompt();
   const live = readLiveSession();
@@ -2236,10 +2357,8 @@ function setCustomExercise() {
     SETTINGS.quickWeights[name] = defaultQuickWeights();
     saveSettings();
   }
-  STATE.currentExercise = name;
   closeModal('custom-exercise-modal');
-  saveLiveSession();
-  render();
+  selectExercise(name);
 }
 
 // ============== MODALS ==============
@@ -2257,9 +2376,20 @@ function dismissModal(id) {
   closeModal(id);
 }
 
+let toastTimer = null;
+function showToast(text) {
+  const toast = document.getElementById('toast');
+  toast.textContent = text;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), TOAST_MS);
+}
+
 function openSettings() {
   renderTargetsList();
   renderFillCoreButton();
+  renderBackupStatus();
+  renderSync();
   const active = SETTINGS.globalRest !== null;
   document.getElementById('global-rest-input').value = fmtTime(SETTINGS.globalRest ?? DEFAULT_REST_SECONDS);
   document.getElementById('global-rest-toggle').classList.toggle('on', active);
@@ -2275,8 +2405,8 @@ function renderTargetsList() {
   list.innerHTML = Object.keys(SETTINGS.targets).map(name => `
     <div class="settings-row">
       <span class="name">${escapeHtml(name)}</span>
-      <input class="target-input" value="${fmtTime(SETTINGS.targets[name])}" onchange="updateTarget('${escapeAttr(name)}', this.value)" />
-      <button class="delete-btn" onclick="deleteExercise('${escapeAttr(name)}')">Remove</button>
+      <input class="target-input" value="${fmtTime(SETTINGS.targets[name])}" onchange="updateTarget(${jsString(name)}, this.value)" />
+      <button class="delete-btn" onclick="deleteExercise(${jsString(name)})">Remove</button>
     </div>
   `).join('');
 }
@@ -2936,8 +3066,11 @@ function keepSessionEdit() {
   historyView.editing = false;
   const session = openSessionEntry();
   if (!session) return;
+  const before = JSON.stringify(session);
   session.notes = document.getElementById('edit-notes').value;
   setCoreNote(session, coreFieldValue('edit-core'));
+  if (JSON.stringify(session) === before) return;
+  session.updatedAt = changedNow(session.updatedAt);
   saveHistory();
 }
 function saveSessionEdit() {
@@ -2951,6 +3084,8 @@ function deleteSession() {
   const day = new Date(session.startTime).toLocaleDateString('default', { month: 'long', day: 'numeric' });
   if (!confirm(`Delete "${session.name || 'Untitled'}" from ${day}, with its ${plural(session.sets.length, 'set')}? This can't be undone.`)) return;
   history = history.filter(s => s !== session);
+  deletedSessions[session.startTime] = changedNow(session.updatedAt);
+  storeDeleted();
   saveHistory();
   historyView.openKey = null;
   // The exercise may have gone with it
@@ -3162,7 +3297,9 @@ function saveFillCore() {
   if (rows.length === 0) return;
   rows.forEach(({ startTime, text }) => {
     const session = history.find(s => s.startTime === startTime);
-    if (session) setCoreNote(session, coreItems(text).join(', '));
+    if (!session) return;
+    setCoreNote(session, coreItems(text).join(', '));
+    session.updatedAt = changedNow(session.updatedAt);
   });
   saveHistory();
   SETTINGS.coreFilled = true;
@@ -3206,10 +3343,12 @@ function endSession() {
 
 // startTime identifies a session, so saving the same one twice replaces it
 function addToHistory(session) {
+  session.updatedAt = changedNow();
   const existing = history.findIndex(s => s.startTime === session.startTime);
   if (existing >= 0) history[existing] = session;
   else history.push(session);
   saveHistory();
+  keepStorage();
 }
 
 function resetSession() {
@@ -3247,7 +3386,7 @@ sessionNameInput.addEventListener('input', () => {
   const names = [...new Set(history.map(s => s.name).filter(Boolean))];
   const matches = names.filter(n => n.toLowerCase().includes(q) && n.toLowerCase() !== q).slice(0, 5);
   if (matches.length === 0) { autoEl.style.display = 'none'; return; }
-  autoEl.innerHTML = matches.map(n => `<div class="autocomplete-item" onclick="pickSessionName('${escapeAttr(n)}')">${escapeHtml(n)}</div>`).join('');
+  autoEl.innerHTML = matches.map(n => `<div class="autocomplete-item" onclick="pickSessionName(${jsString(n)})">${escapeHtml(n)}</div>`).join('');
   autoEl.style.display = 'block';
 });
 sessionNameInput.addEventListener('blur', () => setTimeout(() => autoEl.style.display = 'none', 150));
@@ -3258,9 +3397,39 @@ function pickSessionName(n) {
   autoEl.style.display = 'none';
 }
 
-// ============== DATA EXPORT/IMPORT ==============
+// ============== BACKUP, RESTORE AND CSV ==============
+// A backup is one JSON file with everything worth keeping: history, exercises and settings.
+// Raise BACKUP_VERSION only when an older app would misread the file; it refuses newer ones.
+const BACKUP_APP = 'rest-timer';
+const BACKUP_VERSION = 2; // version 1 was a bare list of sessions, before 1.6.0
+const BACKUP_DUE_DAYS = 30;
+
+// Hands the user a file. Phones get the share sheet, because a Home Screen app on an iPhone may
+// have nowhere to download to. Returns false if they backed out of it.
+async function saveFile(file) {
+  if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return true;
+    } catch (e) {
+      if (e.name === 'AbortError') return false;
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  return true;
+}
+// Today by the user's own clock, as 2026-12-30
+function fileDate() {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+}
+
 function csvCell(value) { return `"${String(value ?? '').replace(/"/g, '""')}"`; }
-function exportCSV() {
+async function exportCSV() {
   const rows = [['session_start','session_name','session_notes','session_core','set_num','exercise','weight','reps','lift_duration_s','rest_after_s']];
   history.forEach(s => {
     // A session with no sets still gets a row, so its notes and core aren't left out
@@ -3281,60 +3450,317 @@ function exportCSV() {
     });
   });
   const csv = rows.map(r => r.map(csvCell).join(',')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `rest-timer-history-${new Date().toISOString().slice(0,10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  await saveFile(new File([csv], `rest-timer-history-${fileDate()}.csv`, { type: 'text/csv' }));
 }
 
-function exportJSON() {
-  const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `rest-timer-history-${new Date().toISOString().slice(0,10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+async function backUp() {
+  const time = Date.now();
+  const backup = { app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date(time).toISOString(), settings: SETTINGS, history };
+  const saved = await saveFile(new File([JSON.stringify(backup, null, 2)], `rest-timer-backup-${fileDate()}.json`, { type: 'application/json' }));
+  if (!saved) return;
+  localStorage.setItem(BACKUP_KEY, String(time));
+  renderBackupStatus();
+  showToast('Backed up your history, exercises and settings');
 }
 
-function importData(e) {
+function renderBackupStatus() {
+  const el = document.getElementById('backup-status');
+  const last = Number(localStorage.getItem(BACKUP_KEY));
+  if (!last) {
+    el.textContent = 'Not backed up yet';
+    el.classList.toggle('due', history.length > 0);
+    return;
+  }
+  const days = calendarDaysAgo(new Date(last));
+  const when = days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 14 ? `${days} days ago` : `${Math.floor(days / 7)} weeks ago`;
+  const since = history.filter(s => s.startTime + (Number(s.duration) || 0) * 1000 > last).length;
+  el.textContent = `Last backup: ${when}${since > 0 ? `, ${plural(since, 'session')} since` : ''}`;
+  el.classList.toggle('due', since > 0 && days > BACKUP_DUE_DAYS);
+}
+
+// ---- Restoring ----
+let pendingImport = null; // what was read from the chosen file, while the dialog asks about it
+
+async function importData(e) {
   const file = e.target.files[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    try {
-      const data = JSON.parse(ev.target.result);
-      if (!Array.isArray(data)) throw new Error('Not a list of sessions');
-      alert(mergeSessions(data));
-      renderFillCoreButton();
-    } catch (err) {
-      alert('Could not read that file, so nothing was imported. Only JSON exports from this app can be imported.');
-    }
-  };
-  reader.readAsText(file);
+  const text = await file.text();
   e.target.value = ''; // so the same file can be chosen again
+  try {
+    pendingImport = readBackup(text);
+  } catch (err) {
+    alert(err instanceof NewerBackupError
+      ? 'That backup is from a newer version of Rest Timer, so nothing was imported. Reload the page to update, then try again.'
+      : 'Could not read that file, so nothing was imported. Choose a backup made by this app.');
+    return;
+  }
+  openImport();
 }
 
-// Adds the sessions this browser doesn't have, going by start time. The ones it does have stay
-// as they are. Returns a message saying what happened.
-function mergeSessions(data) {
-  const usable = data.filter(s => s && Number.isFinite(s.startTime) && Array.isArray(s.sets) && s.sets.every(x => x && typeof x === 'object'));
+class NewerBackupError extends Error {}
+function readBackup(text) {
+  const data = JSON.parse(text);
+  const backup = Array.isArray(data) ? { history: data } : data;
+  if (!Array.isArray(data)) {
+    if (data?.app !== BACKUP_APP || !Array.isArray(data.history)) throw new Error('Not a backup');
+    if (!(data.version <= BACKUP_VERSION)) throw new NewerBackupError();
+  }
+  const usable = backup.history.filter(s => s && Number.isFinite(s.startTime) && Array.isArray(s.sets) && s.sets.every(x => x && typeof x === 'object'));
   const known = new Set(history.map(s => s.startTime));
-  const added = usable.filter(s => !known.has(s.startTime) && known.add(s.startTime));
-  if (added.length > 0) {
+  return {
+    time: Date.parse(backup.exportedAt) || null,
+    total: usable.length,
+    added: usable.filter(s => !known.has(s.startTime) && known.add(s.startTime)),
+    unreadable: backup.history.length - usable.length,
+    settings: usableSettings(backup.settings),
+  };
+}
+
+// The parts of some saved settings that are safe to use, or null if there are no exercises in them
+function usableSettings(raw) {
+  const targets = Object.entries(raw?.targets ?? {}).filter(([, seconds]) => Number.isFinite(seconds) && seconds > 0);
+  if (targets.length === 0) return null;
+  const numbers = list => (Array.isArray(list) && list.length > 0 && list.every(Number.isFinite) ? list : null);
+  return {
+    globalRest: raw.globalRest > 0 && Number.isFinite(raw.globalRest) ? raw.globalRest : null,
+    targets: Object.fromEntries(targets),
+    quickWeights: Object.fromEntries(targets.map(([name]) => [name, numbers(raw.quickWeights?.[name]) ?? defaultQuickWeights()])),
+    quickReps: numbers(raw.quickReps) ?? [...DEFAULT_SETTINGS.quickReps],
+    sound: raw.sound !== false,
+    wake: raw.wake !== false,
+    unit: raw.unit === 'kg' ? 'kg' : 'lb',
+    ...(raw.coreFilled === true && { coreFilled: true }),
+  };
+}
+
+function openImport() {
+  const { time, total, added, unreadable, settings } = pendingImport;
+  const here = total - added.length;
+  let about = 'Every one is already on this device.';
+  if (total === 0) about = 'There are none in this file.';
+  else if (here === 0) about = 'Adds them all. Nothing here is replaced.';
+  else if (added.length > 0) about = `Adds the ${added.length} this device doesn't have. The other ${here} ${here === 1 ? 'stays' : 'stay'} as ${here === 1 ? 'it is' : 'they are'} here.`;
+  if (unreadable > 0) about += ` ${unreadable} more couldn't be read and will be skipped.`;
+
+  document.getElementById('import-date').textContent = time
+    ? `Made ${new Date(time).toLocaleDateString('default', { month: 'long', day: 'numeric', year: 'numeric' })}` : '';
+  document.getElementById('import-count').textContent = plural(total, 'session');
+  document.getElementById('import-about').textContent = about;
+  const sessionsBox = document.getElementById('import-sessions');
+  sessionsBox.checked = added.length > 0;
+  sessionsBox.disabled = added.length === 0;
+  document.getElementById('import-settings-row').hidden = !settings;
+  document.getElementById('import-settings').checked = !!settings;
+  updateImportButton();
+  closeModal('settings-modal');
+  openModal('import-modal');
+}
+function updateImportButton() {
+  document.getElementById('import-save').disabled = !['import-sessions', 'import-settings'].some(id => document.getElementById(id).checked);
+}
+
+function runImport() {
+  if (document.getElementById('import-save').disabled) return;
+  const { time, added, settings } = pendingImport;
+  const done = [];
+  if (document.getElementById('import-sessions').checked) {
+    // On a device with no history yet, this file is its backup too
+    if (history.length === 0 && time) localStorage.setItem(BACKUP_KEY, String(time));
+    // Importing a session that was deleted here is a choice to have it back
+    added.filter(s => s.startTime in deletedSessions).forEach(s => {
+      s.updatedAt = changedNow(deletedSessions[s.startTime]);
+      delete deletedSessions[s.startTime];
+    });
+    storeDeleted();
     history = [...history, ...added].sort((a, b) => a.startTime - b.startTime);
     saveHistory();
+    keepStorage();
+    done.push(`Added ${plural(added.length, 'session')}`);
   }
-  const already = usable.length - added.length;
-  const unreadable = data.length - usable.length;
-  return [
-    `Added ${plural(added.length, 'session')}.`,
-    already > 0 ? `${already} already here ${already === 1 ? 'was' : 'were'} left as ${already === 1 ? 'it is' : 'they are'}.` : '',
-    unreadable > 0 ? `${unreadable} couldn't be read and ${unreadable === 1 ? 'was' : 'were'} skipped.` : '',
-  ].filter(Boolean).join(' ');
+  if (document.getElementById('import-settings').checked) {
+    Object.assign(SETTINGS, settings);
+    saveSettings();
+    render();
+    done.push(done.length ? 'your exercises and settings' : 'Replaced your exercises and settings');
+  }
+  closeModal('import-modal');
+  openSettings();
+  showToast(done.join(' and '));
+}
+
+// ============== SYNC ==============
+// Keeps history and settings the same on every device signed in to one account. This file decides
+// what to take from the account and what to send. The account itself is a `backend` that the hosted
+// version (lakebed/client) hands to connectAccount(). Without one, as on GitHub Pages, sync is off.
+//
+// Sessions and settings carry updatedAt, and the newest version wins. Anything saved before sync
+// existed has none, and counts as 0. Deleted sessions are remembered in deletedSessions, so a
+// device that still has one can't bring it back.
+const SYNC_RETRY_MS = 30_000;
+const SYNC_BATCH_BYTES = 45_000; // Lakebed takes at most 64 KiB in one call
+
+const account = {
+  backend: null, // { signIn(), signOut(), save({ sessions, settings }) }
+  status: 'loading', // 'loading' | 'out' | 'refused' | 'in'
+  userId: null,
+  data: null, // what the account has: { sessions: [{ startTime, updatedAt, deleted, json }], settings: { updatedAt, json } | null }
+  sending: false,
+  failed: false,
+};
+let syncRetryTimer = null;
+
+function connectAccount(backend) {
+  account.backend = backend;
+  document.getElementById('sync-section').hidden = false;
+  renderSync();
+}
+// Called whenever the account changes: signing in or out, or another device saving something
+function accountChanged({ status, userId = null, data = null }) {
+  // A copy, because sendChanges adds to it
+  Object.assign(account, { status, userId, data: data && { sessions: [...data.sessions], settings: data.settings } });
+  if (status === 'in' && data) {
+    takeSettings();
+    takeSessions();
+    sendChanges();
+  }
+  renderSync();
+}
+
+// ---- Which account this device syncs with, kept so it can tell when sign-in has run out ----
+function lastSync() {
+  try { return JSON.parse(localStorage.getItem(SYNC_KEY)) ?? {}; } catch (e) { return {}; }
+}
+
+function takeSessions() {
+  const here = new Map(history.map(s => [s.startTime, s]));
+  let changed = false;
+  for (const { startTime, updatedAt, deleted, json } of account.data.sessions) {
+    const mine = here.get(startTime);
+    if (updatedAt <= (mine ? mine.updatedAt ?? 0 : deletedSessions[startTime] ?? -1)) continue;
+    if (deleted) {
+      deletedSessions[startTime] = updatedAt;
+      changed = here.delete(startTime) || changed;
+    } else {
+      here.set(startTime, JSON.parse(json));
+      delete deletedSessions[startTime];
+      changed = true;
+    }
+  }
+  storeDeleted();
+  if (!changed) return;
+  history = [...here.values()].sort((a, b) => a.startTime - b.startTime);
+  storeHistory();
+  keepStorage();
+  const open = document.getElementById('history-modal').classList.contains('show');
+  if (open && !historyView.editing) renderHistory();
+}
+
+function takeSettings() {
+  const theirs = account.data.settings;
+  const firstTime = lastSync().userId !== account.userId;
+  localStorage.setItem(SYNC_KEY, JSON.stringify({ userId: account.userId, on: true }));
+  if (!theirs || (!firstTime && theirs.updatedAt <= (SETTINGS.updatedAt ?? 0))) return;
+  const settings = usableSettings(JSON.parse(theirs.json));
+  if (!settings) return;
+  let { updatedAt } = theirs;
+  if (firstTime) {
+    // The account's settings win, however recently this device's were touched, but exercises
+    // added here come along
+    const added = Object.keys(SETTINGS.targets).filter(name => !(name in settings.targets) && !(name in DEFAULT_SETTINGS.targets));
+    added.forEach(name => {
+      settings.targets[name] = SETTINGS.targets[name];
+      settings.quickWeights[name] = SETTINGS.quickWeights[name] ?? defaultQuickWeights();
+    });
+    if (added.length > 0) updatedAt = changedNow(updatedAt);
+  }
+  Object.assign(SETTINGS, settings, { updatedAt });
+  storeSettings();
+  render();
+  if (document.getElementById('settings-modal').classList.contains('show')) openSettings();
+}
+
+// What this device has that's newer than the account's
+function unsentChanges() {
+  const theirs = new Map(account.data.sessions.map(row => [row.startTime, row.updatedAt]));
+  const sessions = history
+    .filter(s => (s.updatedAt ?? 0) > (theirs.get(s.startTime) ?? -1))
+    .map(s => ({ startTime: s.startTime, updatedAt: s.updatedAt ?? 0, deleted: false, json: JSON.stringify(s) }));
+  Object.entries(deletedSessions).forEach(([start, updatedAt]) => {
+    const startTime = Number(start);
+    if (updatedAt > (theirs.get(startTime) ?? Infinity)) sessions.push({ startTime, updatedAt, deleted: true, json: '' });
+  });
+  // Settings that were never changed here are only the defaults, and not worth sending
+  const changedHere = localStorage.getItem(SETTINGS_KEY) !== null;
+  const updatedAt = SETTINGS.updatedAt ?? 0;
+  const settings = changedHere && updatedAt > (account.data.settings?.updatedAt ?? -1)
+    ? { updatedAt, json: JSON.stringify(SETTINGS) } : null;
+  return { sessions, settings };
+}
+
+async function sendChanges() {
+  if (!account.backend || account.status !== 'in' || !account.data || account.sending) return;
+  account.sending = true;
+  clearTimeout(syncRetryTimer);
+  try {
+    for (;;) {
+      const { sessions, settings } = unsentChanges();
+      if (sessions.length === 0 && !settings) break;
+      const batch = [];
+      let bytes = 0;
+      for (const item of sessions) {
+        bytes += new Blob([JSON.stringify(item)]).size;
+        if (batch.length > 0 && bytes > SYNC_BATCH_BYTES) break;
+        batch.push(item);
+      }
+      renderSync();
+      const { userId } = account;
+      await account.backend.save({ sessions: batch, settings });
+      if (account.status !== 'in' || account.userId !== userId) break; // signed out meanwhile
+      const sent = new Set(batch.map(item => item.startTime));
+      account.data.sessions = [...account.data.sessions.filter(row => !sent.has(row.startTime)), ...batch];
+      if (settings) account.data.settings = settings;
+    }
+    account.failed = false;
+  } catch (e) {
+    console.log('Could not sync:', e);
+    account.failed = true;
+    syncRetryTimer = setTimeout(sendChanges, SYNC_RETRY_MS);
+  }
+  account.sending = false;
+  renderSync();
+}
+window.addEventListener('online', sendChanges);
+
+// ---- In Settings ----
+function syncState() {
+  if (account.status === 'loading') return { text: 'Connecting…' };
+  if (account.status === 'refused') return { text: "This account can't sync here.", warn: true, button: 'Sign out' };
+  if (account.status === 'out') {
+    return lastSync().on
+      ? { text: 'Signed out. New sessions stay on this device until you sign in.', warn: true, button: 'Sign in' }
+      : { text: 'Sign in with Google to have your sessions on all your devices.', button: 'Sign in' };
+  }
+  if (account.failed) return { text: "Couldn't sync. Trying again soon.", warn: true, button: 'Sign out' };
+  return { text: account.sending || !account.data ? 'Syncing…' : 'Up to date', button: 'Sign out' };
+}
+function renderSync() {
+  if (!account.backend) return;
+  const { text, warn = false, button } = syncState();
+  const status = document.getElementById('sync-status');
+  status.textContent = text;
+  status.classList.toggle('due', warn);
+  const buttonEl = document.getElementById('sync-button');
+  buttonEl.hidden = !button;
+  buttonEl.textContent = button ?? '';
+  buttonEl.className = `modal-btn ${button === 'Sign in' ? 'primary' : 'secondary'}`;
+  // Nobody opens Settings to check on sync, so the gear says when it needs them
+  document.querySelector('.gear').classList.toggle('attention', warn);
+}
+function syncButton() {
+  if (account.status === 'out') { account.backend.signIn(); return; }
+  // Signing out on purpose isn't something to warn about later
+  localStorage.setItem(SYNC_KEY, JSON.stringify({ ...lastSync(), on: false }));
+  account.backend.signOut();
 }
 
 // ============== KEYBOARD ==============
@@ -3410,6 +3836,7 @@ const MODAL_SUBMIT = {
   'end-modal': endSession,
   'history-modal': saveSessionEdit,
   'fill-core-modal': () => {}, // a long list: only the button saves it
+  'import-modal': runImport,
 };
 
 // What to save when a modal is closed without submitting it

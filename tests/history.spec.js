@@ -60,16 +60,6 @@ test('CSV keeps zeros and escapes quotes', async ({ app }) => {
   expect(await exported(app, 'exportCSV')).toContain('"Leg ""day"", heavy","line 1\nline 2","","1","Farmer ""carry""","0","10","0",""');
 });
 
-test('a JSON export imports back unchanged', async ({ app }) => {
-  const history = [session('2026-12-20T09:00:00'), session('2026-12-22T09:00:00', { name: 'Two' })];
-  await app.open({ store: { 'rt-history': history } });
-  const file = await exported(app, 'exportJSON');
-  await app.page.evaluate(() => localStorage.clear());
-  await app.reload();
-  await app.page.setInputFiles('#import-file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(file) });
-  await expect.poll(() => app.stored('rt-history')).toEqual(history);
-});
-
 test('deletes one session, after asking', async ({ app }) => {
   const history = [session('2026-12-20T09:00:00', { name: 'Legs' }), session('2026-12-22T09:00:00', { name: 'Test' })];
   await app.open({ store: { 'rt-history': history } });
@@ -224,33 +214,6 @@ test('deleting the last session with an exercise leaves its view', async ({ app 
   await app.page.getByRole('button', { name: 'Delete session' }).click();
   await expect(app.page.locator('.focus-head')).toHaveCount(0);
   await expect(app.page.locator('.session-card')).toHaveCount(1);
-});
-
-test.describe('importing', () => {
-  const load = (app, data) => app.page.setInputFiles('#import-file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(typeof data === 'string' ? data : JSON.stringify(data)) });
-  const here = [session('2026-12-20T09:00:00', { name: 'Here' }), session('2026-12-22T09:00:00', { name: 'Both, edited here' })];
-
-  test('adds what is missing and leaves the rest alone', async ({ app }) => {
-    await app.open({ store: { 'rt-history': here } });
-    const file = [session('2026-12-22T09:00:00', { name: 'Both' }), session('2026-12-21T09:00:00', { name: 'New' }), { startTime: 'x', sets: [] }, null];
-    await load(app, file);
-    await expect.poll(() => app.dialogs).toEqual(["Added 1 session. 1 already here was left as it is. 2 couldn't be read and were skipped."]);
-    expect((await app.stored('rt-history')).map(s => s.name)).toEqual(['Here', 'New', 'Both, edited here']);
-    await load(app, file); // the same file again
-    await expect.poll(() => app.dialogs.length).toBe(2);
-    expect(app.dialogs[1]).toContain('Added 0 sessions.');
-    expect(await app.stored('rt-history')).toHaveLength(3);
-  });
-
-  test('changes nothing if the file is not an export', async ({ app }) => {
-    await app.open({ store: { 'rt-history': here } });
-    for (const [i, bad] of ['{oops', '{"a":1}'].entries()) {
-      await load(app, bad);
-      await expect.poll(() => app.dialogs.length).toBe(i + 1);
-      expect(app.dialogs[i]).toContain('nothing was imported');
-    }
-    expect(await app.stored('rt-history')).toEqual(here);
-  });
 });
 
 test.describe('on a phone', () => {

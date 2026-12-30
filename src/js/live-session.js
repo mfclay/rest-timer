@@ -55,6 +55,11 @@ function discardStaleSession() {
 // the session or the history over this one.
 window.addEventListener('storage', (e) => {
   if (e.key === HISTORY_KEY) history = loadHistory();
+  if (e.key === DELETED_KEY) deletedSessions = loadDeleted();
+  if (e.key === SETTINGS_KEY && e.newValue !== null) {
+    Object.assign(SETTINGS, loadSettings());
+    render();
+  }
   if (e.key !== LIVE_KEY) return;
   closeStalePrompt();
   const live = readLiveSession();

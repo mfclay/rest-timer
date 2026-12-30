@@ -1,5 +1,5 @@
 # Runs on every pull request. Make "check" a required status check on main so nothing
-# merges unless index.html matches src/ and the tests pass.
+# merges unless index.html matches src/ and the tests pass. Merging to main then deploys.
 name: Check
 on:
   pull_request:
@@ -22,3 +22,29 @@ jobs:
         run: npm run check
       - name: Browser tests
         run: npx playwright test
+      - name: Hosted version, with a local Lakebed server
+        run: npm run test:lakebed
+
+  # GitHub Pages updates itself from main. This does the same for the hosted version.
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: lakebed # holds LAKEBED_TOKEN, and only main may use it
+    concurrency: # one at a time, never cut off partway
+      group: deploy-lakebed
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Deploy
+        run: npm run deploy:lakebed
+        env:
+          LAKEBED_TOKEN: ${{ secrets.LAKEBED_TOKEN }}
+      - name: The live app is the new version
+        run: node scripts/check-lakebed-live.mjs https://rest-timer.lakebed.app

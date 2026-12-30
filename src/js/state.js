@@ -26,6 +26,7 @@ function inSession() { return STATE.mode !== MODE.READY; }
 
 const SETTINGS = loadSettings();
 let history = loadHistory();
+let deletedSessions = loadDeleted();
 let wakeLock = null;
 let timerInterval = null;
 let elapsedInterval = null;

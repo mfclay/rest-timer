@@ -303,8 +303,11 @@ function keepSessionEdit() {
   historyView.editing = false;
   const session = openSessionEntry();
   if (!session) return;
+  const before = JSON.stringify(session);
   session.notes = document.getElementById('edit-notes').value;
   setCoreNote(session, coreFieldValue('edit-core'));
+  if (JSON.stringify(session) === before) return;
+  session.updatedAt = changedNow(session.updatedAt);
   saveHistory();
 }
 function saveSessionEdit() {
@@ -318,6 +321,8 @@ function deleteSession() {
   const day = new Date(session.startTime).toLocaleDateString('default', { month: 'long', day: 'numeric' });
   if (!confirm(`Delete "${session.name || 'Untitled'}" from ${day}, with its ${plural(session.sets.length, 'set')}? This can't be undone.`)) return;
   history = history.filter(s => s !== session);
+  deletedSessions[session.startTime] = changedNow(session.updatedAt);
+  storeDeleted();
   saveHistory();
   historyView.openKey = null;
   // The exercise may have gone with it

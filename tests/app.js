@@ -3,11 +3,11 @@
 import { readFileSync } from 'node:fs';
 import { test as base, expect } from '@playwright/test';
 
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const URL_ = 'https://rest-timer.test/';
+export const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+export const URL_ = 'https://rest-timer.test/';
 export const PHONE = { width: 375, height: 700 };
 
-class App {
+export class App {
   constructor(page) {
     this.page = page;
     this.errors = [];

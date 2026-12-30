@@ -6,6 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Rest Timer</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Rest Timer">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0a0a0a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -131,12 +136,27 @@
         </div>
       </div>
     </div>
+    <div id="sync-section" class="modal-section" hidden>
+      <div class="modal-section-label">Sync</div>
+      <div class="backup-card backup-head">
+        <div id="sync-status" class="backup-status"></div>
+        <button id="sync-button" class="modal-btn" onclick="syncButton()"></button>
+      </div>
+    </div>
     <div class="modal-section">
       <div class="modal-section-label">Data</div>
-      <div style="display:flex; gap:10px;">
-        <button class="modal-btn secondary" style="flex:1;" onclick="exportCSV()">Export CSV</button>
-        <button class="modal-btn secondary" style="flex:1;" onclick="exportJSON()">Export JSON</button>
-        <button class="modal-btn secondary" style="flex:1;" onclick="document.getElementById('import-file').click()">Import JSON</button>
+      <div class="backup-card">
+        <div class="backup-head">
+          <div>
+            <div class="backup-title">Backup</div>
+            <div id="backup-status" class="backup-status"></div>
+          </div>
+          <button class="modal-btn primary" onclick="backUp()">Back up</button>
+        </div>
+        <div class="backup-links">
+          <button onclick="document.getElementById('import-file').click()">Restore a backup</button>
+          <button onclick="exportCSV()">Export CSV</button>
+        </div>
         <input type="file" id="import-file" style="display:none;" accept=".json" onchange="importData(event)" />
       </div>
       <div style="margin-top:10px;">
@@ -208,6 +228,29 @@
     <div class="modal-actions fill-actions">
       <button class="modal-btn secondary" onclick="dismissModal('fill-core-modal')">Not now</button>
       <button id="fill-core-save" class="modal-btn primary" onclick="saveFillCore()"></button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div id="import-modal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'import-modal')">
+  <div class="modal" style="max-width: 460px;">
+    <div class="modal-header">
+      <div class="modal-title">Import this backup?</div>
+      <button class="modal-close" onclick="dismissModal('import-modal')" aria-label="Close" title="Close (Esc)">✕</button>
+    </div>
+    <p id="import-date" class="import-date"></p>
+    <label class="import-row">
+      <input type="checkbox" id="import-sessions" onchange="updateImportButton()" />
+      <span><span id="import-count"></span><small id="import-about"></small></span>
+    </label>
+    <label id="import-settings-row" class="import-row">
+      <input type="checkbox" id="import-settings" onchange="updateImportButton()" />
+      <span>Exercises, weights, rest targets and settings<small>Replaces the ones on this device.</small></span>
+    </label>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" onclick="dismissModal('import-modal')">Cancel</button>
+      <button id="import-save" class="modal-btn primary" onclick="runImport()">Import</button>
     </div>
   </div>
 </div>
@@ -306,6 +349,8 @@
     </div>
   </div>
 </div>
+
+<div id="toast" role="status"></div>
 
 <script>
 {{script}}

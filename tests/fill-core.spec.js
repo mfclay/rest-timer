@@ -36,7 +36,9 @@ test('fills in what is checked, once, and never changes notes', async ({ app }) 
   await expect(rows.nth(1).locator('.modal-input')).toHaveValue('ab ball ×6');
   await app.page.getByRole('button', { name: 'Fill in 2 sessions' }).click();
   expect(await app.stored('rt-history')).toEqual([
-    { ...history[0], core: { note: 'planks ×4' } }, { ...history[1], core: { note: 'ab ball ×6' } }, ...history.slice(2),
+    { ...history[0], core: { note: 'planks ×4' }, updatedAt: expect.any(Number) },
+    { ...history[1], core: { note: 'ab ball ×6' }, updatedAt: expect.any(Number) },
+    ...history.slice(2),
   ]);
   await app.reload();
   await openSettings(app);

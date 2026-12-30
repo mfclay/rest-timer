@@ -36,7 +36,7 @@ function editSetByIndex(idx) {
   const exercises = Object.keys(SETTINGS.targets);
   const exSel = document.getElementById('edit-exercise-select');
   const exCustom = document.getElementById('edit-exercise-custom');
-  exSel.innerHTML = exercises.map(e => `<option value="${e}" ${e === set.exercise ? 'selected' : ''}>${e}</option>`).join('')
+  exSel.innerHTML = exercises.map(e => `<option value="${escapeHtml(e)}" ${e === set.exercise ? 'selected' : ''}>${escapeHtml(e)}</option>`).join('')
     + `<option value="__custom__">Custom…</option>`;
   if (set.exercise && !exercises.includes(set.exercise)) {
     exSel.value = '__custom__';

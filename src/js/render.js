@@ -91,7 +91,7 @@ function renderConfig() {
     items: Object.keys(SETTINGS.targets),
     activeValue: STATE.currentExercise,
     pageKey: 'exercise',
-    onSelect: (name) => `selectExercise('${escapeAttr(name)}')`,
+    onSelect: (name) => `selectExercise(${jsString(name)})`,
     customAction: `openModal('custom-exercise-modal'); setTimeout(()=>document.getElementById('custom-exercise-input').focus(), 50);`,
     formatLabel: (name) => escapeHtml(name),
   });
@@ -202,7 +202,8 @@ function renderSessionRail() {
 }
 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
-function escapeAttr(s) { return String(s).replace(/'/g, "\\'"); }
+// Any text as a string inside an inline handler: onclick="pick(${jsString(name)})"
+function jsString(s) { return escapeHtml(JSON.stringify(String(s))); }
 
 // Sensible starter weights for new exercises — user can customize as they go
 function defaultQuickWeights() {
