@@ -1,14 +1,17 @@
 {
   "name": "rest-timer",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs --check",
-    "test": "npm run check && playwright test"
+    "test": "npm run check && playwright test && npm run test:lakebed",
+    "test:lakebed": "node scripts/build-lakebed.mjs && lakebed check lakebed && playwright test -c playwright.lakebed.config.js",
+    "deploy:lakebed": "npm run check && node scripts/build-lakebed.mjs && lakebed deploy lakebed --no-source"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0"
+    "@playwright/test": "1.66.0",
+    "lakebed": "0.0.45"
   }
 }

@@ -34,6 +34,7 @@ function endSession() {
 
 // startTime identifies a session, so saving the same one twice replaces it
 function addToHistory(session) {
+  session.updatedAt = changedNow();
   const existing = history.findIndex(s => s.startTime === session.startTime);
   if (existing >= 0) history[existing] = session;
   else history.push(session);

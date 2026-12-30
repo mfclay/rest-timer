@@ -78,7 +78,9 @@ function saveFillCore() {
   if (rows.length === 0) return;
   rows.forEach(({ startTime, text }) => {
     const session = history.find(s => s.startTime === startTime);
-    if (session) setCoreNote(session, coreItems(text).join(', '));
+    if (!session) return;
+    setCoreNote(session, coreItems(text).join(', '));
+    session.updatedAt = changedNow(session.updatedAt);
   });
   saveHistory();
   SETTINGS.coreFilled = true;

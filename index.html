@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
   Generated file: do not edit. Change the files in src/, then run: npm run build
-  Version: 1.6.0
-  Source hash: 66d093611e222e012cc8d783babe9e2bbfff45a47c3e0ac20a2d57e4e95cd35f
+  Version: 1.7.0
+  Source hash: 703228f34782955b600c3f367bd541f42beac6b1f8076b3fa7e8e440cb4329ab
 -->
 <html lang="en">
 <head>
@@ -839,6 +839,11 @@
   .backup-links button { color: var(--text-muted); font-size: 13px; padding: 8px 0; }
   .backup-links button:hover { color: var(--text); }
 
+  /* Sync needs signing in or isn't working. Not shown during a workout. */
+  .gear.attention { position: relative; }
+  .gear.attention::after { content: ''; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+  .app:has(.stage.interactive) .gear.attention::after { display: none; }
+
   /* Importing a backup */
   .import-date { color: var(--text-muted); font-size: 14px; margin: -16px 0 14px; }
   .import-row { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border); font-size: 15px; line-height: 1.4; }
@@ -1283,6 +1288,13 @@
         </div>
       </div>
     </div>
+    <div id="sync-section" class="modal-section" hidden>
+      <div class="modal-section-label">Sync</div>
+      <div class="backup-card backup-head">
+        <div id="sync-status" class="backup-status"></div>
+        <button id="sync-button" class="modal-btn" onclick="syncButton()"></button>
+      </div>
+    </div>
     <div class="modal-section">
       <div class="modal-section-label">Data</div>
       <div class="backup-card">
@@ -1495,8 +1507,8 @@
 <script>
 // Shown in Settings, under Data, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
-const APP_VERSION = '1.6.0';
-const APP_BUILD = '66d0936';
+const APP_VERSION = '1.7.0';
+const APP_BUILD = '703228f';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
@@ -1551,6 +1563,8 @@ const SETTINGS_KEY = 'rt-settings';
 const HISTORY_KEY = 'rt-history';
 const LIVE_KEY = 'rt-live';
 const BACKUP_KEY = 'rt-last-backup'; // when, in milliseconds
+const DELETED_KEY = 'rt-deleted'; // startTime -> when it was deleted
+const SYNC_KEY = 'rt-sync'; // { userId, on }: the account this device syncs with
 
 const unreadableData = []; // filled by readStored, reported once after the first render
 
@@ -1578,11 +1592,29 @@ function loadSettings() {
   const stored = readStored(SETTINGS_KEY, 'settings', v => v !== null && typeof v === 'object' && !Array.isArray(v));
   return { ...structuredClone(DEFAULT_SETTINGS), ...stored };
 }
-function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }
+// The time to put on a change. Always later than the version it replaces, even if that came from a
+// device whose clock is ahead, because the latest one wins when devices sync.
+function changedNow(previous = 0) { return Math.max(Date.now(), previous + 1); }
+
+function storeSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }
+function saveSettings() {
+  SETTINGS.updatedAt = changedNow(SETTINGS.updatedAt);
+  storeSettings();
+  sendChanges();
+}
 function loadHistory() {
   return readStored(HISTORY_KEY, 'workout history', Array.isArray) ?? [];
 }
-function saveHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+function storeHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+// Set updatedAt on any session that changed first, or other devices won't get the change
+function saveHistory() {
+  storeHistory();
+  sendChanges();
+}
+function loadDeleted() {
+  try { return JSON.parse(localStorage.getItem(DELETED_KEY)) ?? {}; } catch (e) { return {}; }
+}
+function storeDeleted() { localStorage.setItem(DELETED_KEY, JSON.stringify(deletedSessions)); }
 // Asks the browser not to clear this data when space runs low. It may say no.
 function keepStorage() { navigator.storage?.persist?.().catch(() => {}); }
 
@@ -1650,6 +1682,7 @@ function inSession() { return STATE.mode !== MODE.READY; }
 
 const SETTINGS = loadSettings();
 let history = loadHistory();
+let deletedSessions = loadDeleted();
 let wakeLock = null;
 let timerInterval = null;
 let elapsedInterval = null;
@@ -2233,6 +2266,11 @@ function discardStaleSession() {
 // the session or the history over this one.
 window.addEventListener('storage', (e) => {
   if (e.key === HISTORY_KEY) history = loadHistory();
+  if (e.key === DELETED_KEY) deletedSessions = loadDeleted();
+  if (e.key === SETTINGS_KEY && e.newValue !== null) {
+    Object.assign(SETTINGS, loadSettings());
+    render();
+  }
   if (e.key !== LIVE_KEY) return;
   closeStalePrompt();
   const live = readLiveSession();
@@ -2351,6 +2389,7 @@ function openSettings() {
   renderTargetsList();
   renderFillCoreButton();
   renderBackupStatus();
+  renderSync();
   const active = SETTINGS.globalRest !== null;
   document.getElementById('global-rest-input').value = fmtTime(SETTINGS.globalRest ?? DEFAULT_REST_SECONDS);
   document.getElementById('global-rest-toggle').classList.toggle('on', active);
@@ -3027,8 +3066,11 @@ function keepSessionEdit() {
   historyView.editing = false;
   const session = openSessionEntry();
   if (!session) return;
+  const before = JSON.stringify(session);
   session.notes = document.getElementById('edit-notes').value;
   setCoreNote(session, coreFieldValue('edit-core'));
+  if (JSON.stringify(session) === before) return;
+  session.updatedAt = changedNow(session.updatedAt);
   saveHistory();
 }
 function saveSessionEdit() {
@@ -3042,6 +3084,8 @@ function deleteSession() {
   const day = new Date(session.startTime).toLocaleDateString('default', { month: 'long', day: 'numeric' });
   if (!confirm(`Delete "${session.name || 'Untitled'}" from ${day}, with its ${plural(session.sets.length, 'set')}? This can't be undone.`)) return;
   history = history.filter(s => s !== session);
+  deletedSessions[session.startTime] = changedNow(session.updatedAt);
+  storeDeleted();
   saveHistory();
   historyView.openKey = null;
   // The exercise may have gone with it
@@ -3253,7 +3297,9 @@ function saveFillCore() {
   if (rows.length === 0) return;
   rows.forEach(({ startTime, text }) => {
     const session = history.find(s => s.startTime === startTime);
-    if (session) setCoreNote(session, coreItems(text).join(', '));
+    if (!session) return;
+    setCoreNote(session, coreItems(text).join(', '));
+    session.updatedAt = changedNow(session.updatedAt);
   });
   saveHistory();
   SETTINGS.coreFilled = true;
@@ -3297,6 +3343,7 @@ function endSession() {
 
 // startTime identifies a session, so saving the same one twice replaces it
 function addToHistory(session) {
+  session.updatedAt = changedNow();
   const existing = history.findIndex(s => s.startTime === session.startTime);
   if (existing >= 0) history[existing] = session;
   else history.push(session);
@@ -3519,6 +3566,12 @@ function runImport() {
   if (document.getElementById('import-sessions').checked) {
     // On a device with no history yet, this file is its backup too
     if (history.length === 0 && time) localStorage.setItem(BACKUP_KEY, String(time));
+    // Importing a session that was deleted here is a choice to have it back
+    added.filter(s => s.startTime in deletedSessions).forEach(s => {
+      s.updatedAt = changedNow(deletedSessions[s.startTime]);
+      delete deletedSessions[s.startTime];
+    });
+    storeDeleted();
     history = [...history, ...added].sort((a, b) => a.startTime - b.startTime);
     saveHistory();
     keepStorage();
@@ -3533,6 +3586,181 @@ function runImport() {
   closeModal('import-modal');
   openSettings();
   showToast(done.join(' and '));
+}
+
+// ============== SYNC ==============
+// Keeps history and settings the same on every device signed in to one account. This file decides
+// what to take from the account and what to send. The account itself is a `backend` that the hosted
+// version (lakebed/client) hands to connectAccount(). Without one, as on GitHub Pages, sync is off.
+//
+// Sessions and settings carry updatedAt, and the newest version wins. Anything saved before sync
+// existed has none, and counts as 0. Deleted sessions are remembered in deletedSessions, so a
+// device that still has one can't bring it back.
+const SYNC_RETRY_MS = 30_000;
+const SYNC_BATCH_BYTES = 45_000; // Lakebed takes at most 64 KiB in one call
+
+const account = {
+  backend: null, // { signIn(), signOut(), save({ sessions, settings }) }
+  status: 'loading', // 'loading' | 'out' | 'refused' | 'in'
+  userId: null,
+  data: null, // what the account has: { sessions: [{ startTime, updatedAt, deleted, json }], settings: { updatedAt, json } | null }
+  sending: false,
+  failed: false,
+};
+let syncRetryTimer = null;
+
+function connectAccount(backend) {
+  account.backend = backend;
+  document.getElementById('sync-section').hidden = false;
+  renderSync();
+}
+// Called whenever the account changes: signing in or out, or another device saving something
+function accountChanged({ status, userId = null, data = null }) {
+  // A copy, because sendChanges adds to it
+  Object.assign(account, { status, userId, data: data && { sessions: [...data.sessions], settings: data.settings } });
+  if (status === 'in' && data) {
+    takeSettings();
+    takeSessions();
+    sendChanges();
+  }
+  renderSync();
+}
+
+// ---- Which account this device syncs with, kept so it can tell when sign-in has run out ----
+function lastSync() {
+  try { return JSON.parse(localStorage.getItem(SYNC_KEY)) ?? {}; } catch (e) { return {}; }
+}
+
+function takeSessions() {
+  const here = new Map(history.map(s => [s.startTime, s]));
+  let changed = false;
+  for (const { startTime, updatedAt, deleted, json } of account.data.sessions) {
+    const mine = here.get(startTime);
+    if (updatedAt <= (mine ? mine.updatedAt ?? 0 : deletedSessions[startTime] ?? -1)) continue;
+    if (deleted) {
+      deletedSessions[startTime] = updatedAt;
+      changed = here.delete(startTime) || changed;
+    } else {
+      here.set(startTime, JSON.parse(json));
+      delete deletedSessions[startTime];
+      changed = true;
+    }
+  }
+  storeDeleted();
+  if (!changed) return;
+  history = [...here.values()].sort((a, b) => a.startTime - b.startTime);
+  storeHistory();
+  keepStorage();
+  const open = document.getElementById('history-modal').classList.contains('show');
+  if (open && !historyView.editing) renderHistory();
+}
+
+function takeSettings() {
+  const theirs = account.data.settings;
+  const firstTime = lastSync().userId !== account.userId;
+  localStorage.setItem(SYNC_KEY, JSON.stringify({ userId: account.userId, on: true }));
+  if (!theirs || (!firstTime && theirs.updatedAt <= (SETTINGS.updatedAt ?? 0))) return;
+  const settings = usableSettings(JSON.parse(theirs.json));
+  if (!settings) return;
+  let { updatedAt } = theirs;
+  if (firstTime) {
+    // The account's settings win, however recently this device's were touched, but exercises
+    // added here come along
+    const added = Object.keys(SETTINGS.targets).filter(name => !(name in settings.targets) && !(name in DEFAULT_SETTINGS.targets));
+    added.forEach(name => {
+      settings.targets[name] = SETTINGS.targets[name];
+      settings.quickWeights[name] = SETTINGS.quickWeights[name] ?? defaultQuickWeights();
+    });
+    if (added.length > 0) updatedAt = changedNow(updatedAt);
+  }
+  Object.assign(SETTINGS, settings, { updatedAt });
+  storeSettings();
+  render();
+  if (document.getElementById('settings-modal').classList.contains('show')) openSettings();
+}
+
+// What this device has that's newer than the account's
+function unsentChanges() {
+  const theirs = new Map(account.data.sessions.map(row => [row.startTime, row.updatedAt]));
+  const sessions = history
+    .filter(s => (s.updatedAt ?? 0) > (theirs.get(s.startTime) ?? -1))
+    .map(s => ({ startTime: s.startTime, updatedAt: s.updatedAt ?? 0, deleted: false, json: JSON.stringify(s) }));
+  Object.entries(deletedSessions).forEach(([start, updatedAt]) => {
+    const startTime = Number(start);
+    if (updatedAt > (theirs.get(startTime) ?? Infinity)) sessions.push({ startTime, updatedAt, deleted: true, json: '' });
+  });
+  // Settings that were never changed here are only the defaults, and not worth sending
+  const changedHere = localStorage.getItem(SETTINGS_KEY) !== null;
+  const updatedAt = SETTINGS.updatedAt ?? 0;
+  const settings = changedHere && updatedAt > (account.data.settings?.updatedAt ?? -1)
+    ? { updatedAt, json: JSON.stringify(SETTINGS) } : null;
+  return { sessions, settings };
+}
+
+async function sendChanges() {
+  if (!account.backend || account.status !== 'in' || !account.data || account.sending) return;
+  account.sending = true;
+  clearTimeout(syncRetryTimer);
+  try {
+    for (;;) {
+      const { sessions, settings } = unsentChanges();
+      if (sessions.length === 0 && !settings) break;
+      const batch = [];
+      let bytes = 0;
+      for (const item of sessions) {
+        bytes += new Blob([JSON.stringify(item)]).size;
+        if (batch.length > 0 && bytes > SYNC_BATCH_BYTES) break;
+        batch.push(item);
+      }
+      renderSync();
+      const { userId } = account;
+      await account.backend.save({ sessions: batch, settings });
+      if (account.status !== 'in' || account.userId !== userId) break; // signed out meanwhile
+      const sent = new Set(batch.map(item => item.startTime));
+      account.data.sessions = [...account.data.sessions.filter(row => !sent.has(row.startTime)), ...batch];
+      if (settings) account.data.settings = settings;
+    }
+    account.failed = false;
+  } catch (e) {
+    console.log('Could not sync:', e);
+    account.failed = true;
+    syncRetryTimer = setTimeout(sendChanges, SYNC_RETRY_MS);
+  }
+  account.sending = false;
+  renderSync();
+}
+window.addEventListener('online', sendChanges);
+
+// ---- In Settings ----
+function syncState() {
+  if (account.status === 'loading') return { text: 'Connecting…' };
+  if (account.status === 'refused') return { text: "This account can't sync here.", warn: true, button: 'Sign out' };
+  if (account.status === 'out') {
+    return lastSync().on
+      ? { text: 'Signed out. New sessions stay on this device until you sign in.', warn: true, button: 'Sign in' }
+      : { text: 'Sign in with Google to have your sessions on all your devices.', button: 'Sign in' };
+  }
+  if (account.failed) return { text: "Couldn't sync. Trying again soon.", warn: true, button: 'Sign out' };
+  return { text: account.sending || !account.data ? 'Syncing…' : 'Up to date', button: 'Sign out' };
+}
+function renderSync() {
+  if (!account.backend) return;
+  const { text, warn = false, button } = syncState();
+  const status = document.getElementById('sync-status');
+  status.textContent = text;
+  status.classList.toggle('due', warn);
+  const buttonEl = document.getElementById('sync-button');
+  buttonEl.hidden = !button;
+  buttonEl.textContent = button ?? '';
+  buttonEl.className = `modal-btn ${button === 'Sign in' ? 'primary' : 'secondary'}`;
+  // Nobody opens Settings to check on sync, so the gear says when it needs them
+  document.querySelector('.gear').classList.toggle('attention', warn);
+}
+function syncButton() {
+  if (account.status === 'out') { account.backend.signIn(); return; }
+  // Signing out on purpose isn't something to warn about later
+  localStorage.setItem(SYNC_KEY, JSON.stringify({ ...lastSync(), on: false }));
+  account.backend.signOut();
 }
 
 // ============== KEYBOARD ==============

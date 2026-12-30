@@ -140,7 +140,7 @@ test.describe('editing a finished session', () => {
     await pill(app, 'plank').click();
     await app.page.locator('#history-modal').getByRole('button', { name: 'Save' }).click();
     await expect(app.page.locator('.session-card-detail .core-line')).toContainText('plank');
-    expect(await app.stored('rt-history')).toEqual([{ ...history[0], core: { note: 'plank' } }, history[1]]);
+    expect(await app.stored('rt-history')).toEqual([{ ...history[0], core: { note: 'plank' }, updatedAt: expect.any(Number) }, history[1]]);
   });
 
   test('turning off the last pill removes core', async ({ app }) => {

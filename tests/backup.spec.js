@@ -31,7 +31,7 @@ test('a backup restores everything on another device', async ({ app }) => {
   await importIt(app);
   await expect(toast(app)).toHaveText('Added 2 sessions and your exercises and settings');
   expect(await app.stored('rt-history')).toEqual(here);
-  expect(await app.stored('rt-settings')).toEqual(settings);
+  expect(await app.stored('rt-settings')).toEqual({ ...settings, updatedAt: expect.any(Number) });
   await expect(app.page.locator('#exercise-grid .chunk').first()).toHaveText('Dips "wide"');
   await expect(status(app)).toHaveText('Last backup: today'); // the file it came from
 });

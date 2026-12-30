@@ -91,12 +91,14 @@ The bottom panel takes the height it needs and the stage gets the rest. The time
 
 ## Persistent state (localStorage)
 
-Four keys:
+These keys:
 
 - `rt-settings` — per-exercise rest targets (in seconds), quick-pick weights per exercise, quick-pick reps, sound on/off, wake-lock on/off, lb/kg unit
 - `rt-history` — array of completed sessions; each session contains its sets array, start time and duration, name, notes, and `core: { note }` if core was done
 - `rt-live` — the session in progress, saved on every change so a reload can resume it; removed when the session ends
 - `rt-last-backup` — when the last backup was made, in milliseconds
+- `rt-deleted` — `startTime` → when it was deleted, so syncing or another device can't bring it back
+- `rt-sync` — `{ userId, on }`, the account this device syncs with
 
 ```js
 // rt-settings shape
@@ -120,12 +122,47 @@ old with sessions since. Files from before 1.6.0 are only the list of sessions, 
 **Restoring merges.** A dialog asks first. It adds the sessions this browser doesn't have, matched
 by start time, and leaves the rest as they are. Exercises and settings are a separate checkbox, and
 replace the ones here. `usableSettings()` keeps only values that are safe to use. A file with a
-newer `version` than the app knows is refused. There's no sync, so this is how a laptop and a phone
-share a history.
+newer `version` than the app knows is refused.
 
 **On a Home Screen.** `manifest.webmanifest` and `icons/` make the app open full screen. On an iPhone
 the Home Screen app has its own storage, apart from Safari's, so history has to be moved with a
 backup. The icons are `favicon.svg` with square corners and a margin.
+
+---
+
+## Sync and the hosted version
+
+The same app is hosted twice:
+
+| | Address | Data |
+|---|---|---|
+| GitHub Pages | https://mfclay.github.io/rest-timer/ | This browser only. Move it with a backup |
+| Lakebed | https://rest-timer.lakebed.app | This browser, plus sync after signing in with Google |
+
+Every device keeps its own full copy and works with no connection once it's open. Sync only runs
+where an account is connected, so on GitHub Pages it's off and Settings doesn't mention it.
+
+- **The rules are in `src/js/sync.js`.** Sessions and settings carry `updatedAt`, and the newest
+  version wins. Deletions are kept and sent too. Settings go as one piece. The session in progress
+  isn't synced until it ends.
+- **Any code that changes a session must set `updatedAt` with `changedNow()`**, then call
+  `saveHistory()`. Otherwise other devices never get the change. `saveSettings()` does it by itself.
+- **The first sign-in on a device** takes the account's settings, plus any exercises added on the device.
+- **`lakebed/server`** stores each session as a row of JSON and replaces a row only with a newer
+  version. Only the account in the `OWNER_ID` server setting can read or save, because Lakebed gives
+  the whole app 1 MiB to share. Its `changedAt` column is the app's `updatedAt`, a name Lakebed reserves.
+- **`lakebed/client`** puts the page from `index.html` on the screen, unchanged, and connects
+  `sync.js` to the account.
+- **An amber dot on the gear** means sync needs attention, such as a sign-in that ran out (they last
+  30 days). It's hidden during a workout.
+
+**Deploys.** Merging to `main` updates both. For Lakebed, the `deploy` job in
+`.github/workflows/check.yml` runs after the tests pass, then checks that the live app is the new
+build. It needs the `LAKEBED_TOKEN` secret in the `lakebed` environment. Pages that are open reload
+themselves, and a session in progress resumes. `OWNER_ID` was set once, by deploying with a
+`lakebed/.env.lakebed.server` file, which must not be committed. Deploys without that file keep it.
+
+Lakebed is an alpha and promises no backups, so Back up still matters.
 
 ---
 
@@ -196,17 +233,22 @@ src/js/                plain scripts that share one scope, joined in this order:
   fill-core.js         the one-time offer to fill in core from past notes
   end-session.js       End session dialog, session-name suggestions
   export-import.js     backup, restore and CSV
+  sync.js              what to send to the account, and what to take from it
   keyboard.js          shortcuts, Enter and Esc in dialogs
   start.js             runs last: first render, then restores a session
 scripts/build.mjs      the build, and the list that sets the order above
 tests/                 browser tests (Playwright)
+lakebed/               the hosted version with sync: its server, and a page that runs index.html
+lakebed-tests/         browser tests of that version, against a Lakebed server on this machine
 ```
 
 | Command | What it does |
 |---|---|
 | `npm run build` | Writes `index.html` from `src/` |
 | `npm run check` | Fails if `index.html` doesn't match `src/`, and says why |
-| `npm test` | Runs the check, then the browser tests |
+| `npm test` | Runs the check, then all the browser tests |
+| `npm run test:lakebed` | Only the hosted version's type check and tests |
+| `npm run deploy:lakebed` | Deploys by hand. Merging to `main` does it for you |
 
 **Names in inline handlers** go through `jsString()`: `onclick="pick(${jsString(name)})"`. It handles
 quotes, backslashes and markup. Elsewhere in HTML, use `escapeHtml()`.

@@ -4,6 +4,8 @@ const SETTINGS_KEY = 'rt-settings';
 const HISTORY_KEY = 'rt-history';
 const LIVE_KEY = 'rt-live';
 const BACKUP_KEY = 'rt-last-backup'; // when, in milliseconds
+const DELETED_KEY = 'rt-deleted'; // startTime -> when it was deleted
+const SYNC_KEY = 'rt-sync'; // { userId, on }: the account this device syncs with
 
 const unreadableData = []; // filled by readStored, reported once after the first render
 
@@ -31,11 +33,29 @@ function loadSettings() {
   const stored = readStored(SETTINGS_KEY, 'settings', v => v !== null && typeof v === 'object' && !Array.isArray(v));
   return { ...structuredClone(DEFAULT_SETTINGS), ...stored };
 }
-function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }
+// The time to put on a change. Always later than the version it replaces, even if that came from a
+// device whose clock is ahead, because the latest one wins when devices sync.
+function changedNow(previous = 0) { return Math.max(Date.now(), previous + 1); }
+
+function storeSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }
+function saveSettings() {
+  SETTINGS.updatedAt = changedNow(SETTINGS.updatedAt);
+  storeSettings();
+  sendChanges();
+}
 function loadHistory() {
   return readStored(HISTORY_KEY, 'workout history', Array.isArray) ?? [];
 }
-function saveHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+function storeHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+// Set updatedAt on any session that changed first, or other devices won't get the change
+function saveHistory() {
+  storeHistory();
+  sendChanges();
+}
+function loadDeleted() {
+  try { return JSON.parse(localStorage.getItem(DELETED_KEY)) ?? {}; } catch (e) { return {}; }
+}
+function storeDeleted() { localStorage.setItem(DELETED_KEY, JSON.stringify(deletedSessions)); }
 // Asks the browser not to clear this data when space runs low. It may say no.
 function keepStorage() { navigator.storage?.persist?.().catch(() => {}); }
 

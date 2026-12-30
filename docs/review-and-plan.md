@@ -419,4 +419,5 @@ Branch: `docs-and-cleanup`
 | 5 Core workout tracking | Shipped in version 1.4.0, ahead of Phases 3 and 4. Item 7, filling in past sessions, shipped in 1.5.0: a one-time dialog opened from Settings. The owner replaced the single line and its chips with a pill per exercise (2026-12-29); `REST-TIMER.md` describes it |
 | Main screen and dialog fixes (added 2026-12-29) | Shipped in version 1.4.0: nothing cut off on short screens, Begin session keeps your picks, a readable last set on phones, ✕ to close, a shorter way to Settings' options, deleting a session |
 | History page redesign (added 2026-12-29) | Shipped in version 1.5.0. `REST-TIMER.md` describes it. It uses one click listener, so History no longer needs Phase 3 |
-| 6 Housekeeping | Not started |
+| Sync and the hosted version (added 2026-12-30) | Built as version 1.7.0, in `lakebed/` and `src/js/sync.js`. `REST-TIMER.md` describes it |
+| 6 Housekeeping | H1 done in version 1.7.0: `lakebed-version/`, an older rewrite, was deleted. The last copy is in commit `079000c` |

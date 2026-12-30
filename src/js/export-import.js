@@ -167,6 +167,12 @@ function runImport() {
   if (document.getElementById('import-sessions').checked) {
     // On a device with no history yet, this file is its backup too
     if (history.length === 0 && time) localStorage.setItem(BACKUP_KEY, String(time));
+    // Importing a session that was deleted here is a choice to have it back
+    added.filter(s => s.startTime in deletedSessions).forEach(s => {
+      s.updatedAt = changedNow(deletedSessions[s.startTime]);
+      delete deletedSessions[s.startTime];
+    });
+    storeDeleted();
     history = [...history, ...added].sort((a, b) => a.startTime - b.startTime);
     saveHistory();
     keepStorage();

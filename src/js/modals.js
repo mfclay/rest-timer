@@ -26,6 +26,7 @@ function openSettings() {
   renderTargetsList();
   renderFillCoreButton();
   renderBackupStatus();
+  renderSync();
   const active = SETTINGS.globalRest !== null;
   document.getElementById('global-rest-input').value = fmtTime(SETTINGS.globalRest ?? DEFAULT_REST_SECONDS);
   document.getElementById('global-rest-toggle').classList.toggle('on', active);
