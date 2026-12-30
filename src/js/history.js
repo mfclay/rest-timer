@@ -415,7 +415,7 @@ function syncCalendar() {
     const nav = (card, text, label) => `<button class="history-btn" data-history="month" data-value="${card?.dataset.start ?? ''}" aria-label="${label}" ${card ? '' : 'disabled'}>${text}</button>`;
     box.innerHTML = `<div class="month-header"><div class="month-name">${month}</div><div class="month-nav">${nav(older, '&lt;', 'Earlier')}${nav(newer, '&gt;', 'Later')}</div></div>${calendarHtml(date, entries)}`;
   }
-  const day = main.scrollTop > 40 && current ? dayKey(date) : null;
+  const day = current && (jumpedTo !== null || main.scrollTop > 40) ? dayKey(date) : null;
   box.querySelectorAll('.cal-day.worked').forEach(b => b.classList.toggle('current', b.dataset.value === day));
 }
 function scrollToCard(matches) {
@@ -423,6 +423,7 @@ function scrollToCard(matches) {
   if (!card) return;
   const main = document.getElementById('history-main');
   jumpedTo = card.dataset.start;
+  syncCalendar(); // now, since there's no scroll event if the list can't move
   main.scrollTo({ top: main.scrollTop + card.getBoundingClientRect().top - main.getBoundingClientRect().top - 40, behavior: 'smooth' });
 }
 

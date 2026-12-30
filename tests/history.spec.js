@@ -169,6 +169,17 @@ test('Core has its own view, by kind', async ({ app }) => {
   await expect(app.page.locator('.session-card')).toHaveCount(2);
 });
 
+test('clicking a day marks it even when the list has nowhere to scroll', async ({ app }) => {
+  await app.open({ store: { 'rt-history': [lift('2026-12-20T09:00:00', 'Bench', '90x10'), lift('2026-12-22T09:00:00', 'Bench', '90x10')] } });
+  await openHistory(app);
+  const marked = app.page.locator('#history-side .cal-day.current');
+  await expect(marked).toHaveCount(0);
+  for (const day of ['20', '22', '20']) {
+    await app.page.locator('#history-side .cal-day', { hasText: day }).click();
+    await expect(marked).toHaveText(day);
+  }
+});
+
 test('the calendar follows the list, and a day goes to its session', async ({ app }) => {
   const days = ['12-22', '12-18', '12-14', '12-10', '12-06', '12-02', '10-28', '10-24', '10-20', '10-16', '10-12', '10-08'];
   await app.open({ store: { 'rt-history': days.map(d => lift(`2026-${d}T09:00:00`, 'Bench', '90x10', { name: d })) } });

@@ -2,7 +2,7 @@
 <!--
   Generated file: do not edit. Change the files in src/, then run: npm run build
   Version: 1.5.0
-  Source hash: f11dadda7bf83ae284d7873ef501a3ae517ee9f949830c401ed09ee4b7be75a1
+  Source hash: 8551d13f407e870ba6d9c4d1f6005254280ca71349998bc462b83722149b31ee
 -->
 <html lang="en">
 <head>
@@ -1419,7 +1419,7 @@
 // Shown in Settings, under Data, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
 const APP_VERSION = '1.5.0';
-const APP_BUILD = 'f11dadd';
+const APP_BUILD = '8551d13';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
@@ -3048,7 +3048,7 @@ function syncCalendar() {
     const nav = (card, text, label) => `<button class="history-btn" data-history="month" data-value="${card?.dataset.start ?? ''}" aria-label="${label}" ${card ? '' : 'disabled'}>${text}</button>`;
     box.innerHTML = `<div class="month-header"><div class="month-name">${month}</div><div class="month-nav">${nav(older, '&lt;', 'Earlier')}${nav(newer, '&gt;', 'Later')}</div></div>${calendarHtml(date, entries)}`;
   }
-  const day = main.scrollTop > 40 && current ? dayKey(date) : null;
+  const day = current && (jumpedTo !== null || main.scrollTop > 40) ? dayKey(date) : null;
   box.querySelectorAll('.cal-day.worked').forEach(b => b.classList.toggle('current', b.dataset.value === day));
 }
 function scrollToCard(matches) {
@@ -3056,6 +3056,7 @@ function scrollToCard(matches) {
   if (!card) return;
   const main = document.getElementById('history-main');
   jumpedTo = card.dataset.start;
+  syncCalendar(); // now, since there's no scroll event if the list can't move
   main.scrollTo({ top: main.scrollTop + card.getBoundingClientRect().top - main.getBoundingClientRect().top - 40, behavior: 'smooth' });
 }
 
