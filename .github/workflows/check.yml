@@ -27,6 +27,7 @@ jobs:
 
   # GitHub Pages updates itself from main. This does the same for the hosted version.
   deploy:
+    name: Deploy to Lakebed
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

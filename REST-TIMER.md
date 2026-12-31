@@ -156,7 +156,7 @@ where an account is connected, so on GitHub Pages it's off and Settings doesn't 
 - **An amber dot on the gear** means sync needs attention, such as a sign-in that ran out (they last
   30 days). It's hidden during a workout.
 
-**Deploys.** Merging to `main` updates both. For Lakebed, the `deploy` job in
+**Deploys.** Merging to `main` updates both. For Lakebed, the "Deploy to Lakebed" job in
 `.github/workflows/check.yml` runs after the tests pass, then checks that the live app is the new
 build. It needs the `LAKEBED_TOKEN` secret in the `lakebed` environment. Pages that are open reload
 themselves, and a session in progress resumes. `OWNER_ID` was set once, by deploying with a
