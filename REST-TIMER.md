@@ -176,14 +176,14 @@ One dialog, with a time range (4 weeks, 3 months, All) that applies to everythin
 - **Weekly grid**: a row per exercise and a cell per week, brighter for more sets. Exercises done
   on only one day are behind "Show N more". Core has a row too.
 - **One exercise**: clicking its row, or its name on a card, narrows the calendar and list to it
-  and replaces the grid with a chart. Each set is a tile, with the reps above the weight. Core opens
-  a grid of its kinds instead.
+  and replaces the grid with a chart. Sets in a row at the same weight share a tile, with the
+  weight large and the reps of each set below it. Core opens a grid of its kinds instead.
 - **Sessions**: a card shows each exercise's best set and whether it beat the last time (▲ = ▼).
   Clicking a card opens it in place, with every set and rest, and buttons to edit core and notes or
   delete the session. Sets can't be edited. The session in progress is included.
 
 **Reps are violet everywhere in History**, with a small × in front (`30 ×12`), so they aren't mistaken
-for the weight. `setHtml()` and `setTileHtml()` in `progress.js` write them. Use violet for nothing
+for the weight. `setHtml()` and `setTilesHtml()` in `progress.js` write them. Use violet for nothing
 else. Green means progress.
 
 **Best set** compares sets by estimated one-rep max (Epley: weight × (1 + reps ÷ 30)), so 90 × 12

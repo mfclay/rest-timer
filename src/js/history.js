@@ -213,7 +213,7 @@ function liftHtml(name, lift, bodyweight) {
     <div class="lift">
       ${focused ? `
         <span class="lift-count">${plural(lift.sets.length, 'set')}</span>
-        <span class="set-tiles">${lift.sets.map(s => setTileHtml(s, bodyweight)).join(' ')}</span>
+        <span class="set-tiles">${setTilesHtml(lift.sets, bodyweight)}</span>
         ${bestYet}
       ` : `
         <button class="lift-name" data-history="lift" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>
