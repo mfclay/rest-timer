@@ -773,7 +773,11 @@
   .set-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; font-family: 'JetBrains Mono', monospace; }
   .set-tile { display: flex; flex-direction: column; align-items: center; min-width: 58px; padding: 5px 6px 6px; border-radius: 8px; background: var(--bg-card); line-height: 1.25; }
   .set-tile .reps { font-size: 18px; }
-  .set-tile .load { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .set-tile .unit { font-size: 11px; font-weight: 400; color: var(--text-muted); }
+  .set-tile.weighted { align-items: flex-start; padding: 5px 11px 6px; }
+  .set-tile .load { display: flex; align-items: baseline; gap: 3px; font-size: 18px; font-weight: 600; white-space: nowrap; }
+  .tile-reps { display: flex; flex-wrap: wrap; gap: 0 9px; }
+  .tile-reps .reps { font-size: 12px; font-weight: 500; white-space: nowrap; }
   .set { white-space: nowrap; }
   .reps { color: var(--violet); font-weight: 600; }
   .times { font-size: 0.85em; opacity: 0.7; margin-right: 0.08em; }

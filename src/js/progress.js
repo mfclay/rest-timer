@@ -61,11 +61,21 @@ function setHtml(set, bodyweight, tag = 'span') {
     ? `<${tag} class="set"><${tag} class="reps">${escapeHtml(set.reps ?? '—')}</${tag}> ${set.reps === 1 ? 'rep' : 'reps'}</${tag}>`
     : `<${tag} class="set">${escapeHtml(set.weight ?? '—')} ${repsHtml(set.reps, tag)}</${tag}>`;
 }
-// One exercise's list has room to put the reps above the weight
-function setTileHtml(set, bodyweight) {
-  return bodyweight
-    ? `<span class="set-tile"><span class="reps">${set.reps}</span> <span class="load">${set.reps === 1 ? 'rep' : 'reps'}</span></span>`
-    : `<span class="set-tile">${repsHtml(set.reps)} <span class="load">${set.weight} ${SETTINGS.unit}</span></span>`;
+// One exercise's list: sets in a row at the same weight share a tile, so the weight is written once.
+// Without weight, each set has its own tile.
+function setTilesHtml(sets, bodyweight) {
+  if (bodyweight) return sets.map(s => `<span class="set-tile"><span class="reps">${s.reps}</span> <span class="unit">${s.reps === 1 ? 'rep' : 'reps'}</span></span>`).join(' ');
+  const groups = [];
+  sets.forEach(s => {
+    if (groups.at(-1)?.weight === s.weight) groups.at(-1).reps.push(s.reps);
+    else groups.push({ weight: s.weight, reps: [s.reps] });
+  });
+  return groups.map(({ weight, reps }) => `
+    <span class="set-tile weighted">
+      <span class="load">${weight} <span class="unit">${SETTINGS.unit}</span></span>
+      <span class="tile-reps">${reps.map(r => repsHtml(r)).join(' ')}</span>
+    </span>
+  `).join('');
 }
 
 // ---- Weekly grid ----

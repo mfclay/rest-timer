@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
   Generated file: do not edit. Change the files in src/, then run: npm run build
-  Version: 1.8.0
-  Source hash: c8e85166fcb8c633cc0b8387baca9f3ddfa8591a490978ee5e1dee6afd5d5632
+  Version: 1.8.1
+  Source hash: 2651a1fec51f39996645b33e99b157f72338a3591ca71fbe39f85c79c708ca16
 -->
 <html lang="en">
 <head>
@@ -794,7 +794,11 @@
   .set-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; font-family: 'JetBrains Mono', monospace; }
   .set-tile { display: flex; flex-direction: column; align-items: center; min-width: 58px; padding: 5px 6px 6px; border-radius: 8px; background: var(--bg-card); line-height: 1.25; }
   .set-tile .reps { font-size: 18px; }
-  .set-tile .load { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .set-tile .unit { font-size: 11px; font-weight: 400; color: var(--text-muted); }
+  .set-tile.weighted { align-items: flex-start; padding: 5px 11px 6px; }
+  .set-tile .load { display: flex; align-items: baseline; gap: 3px; font-size: 18px; font-weight: 600; white-space: nowrap; }
+  .tile-reps { display: flex; flex-wrap: wrap; gap: 0 9px; }
+  .tile-reps .reps { font-size: 12px; font-weight: 500; white-space: nowrap; }
   .set { white-space: nowrap; }
   .reps { color: var(--violet); font-weight: 600; }
   .times { font-size: 0.85em; opacity: 0.7; margin-right: 0.08em; }
@@ -1520,8 +1524,8 @@
 <script>
 // Shown in Settings, under Data, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
-const APP_VERSION = '1.8.0';
-const APP_BUILD = 'c8e8516';
+const APP_VERSION = '1.8.1';
+const APP_BUILD = '2651a1f';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
@@ -2656,11 +2660,21 @@ function setHtml(set, bodyweight, tag = 'span') {
     ? `<${tag} class="set"><${tag} class="reps">${escapeHtml(set.reps ?? '—')}</${tag}> ${set.reps === 1 ? 'rep' : 'reps'}</${tag}>`
     : `<${tag} class="set">${escapeHtml(set.weight ?? '—')} ${repsHtml(set.reps, tag)}</${tag}>`;
 }
-// One exercise's list has room to put the reps above the weight
-function setTileHtml(set, bodyweight) {
-  return bodyweight
-    ? `<span class="set-tile"><span class="reps">${set.reps}</span> <span class="load">${set.reps === 1 ? 'rep' : 'reps'}</span></span>`
-    : `<span class="set-tile">${repsHtml(set.reps)} <span class="load">${set.weight} ${SETTINGS.unit}</span></span>`;
+// One exercise's list: sets in a row at the same weight share a tile, so the weight is written once.
+// Without weight, each set has its own tile.
+function setTilesHtml(sets, bodyweight) {
+  if (bodyweight) return sets.map(s => `<span class="set-tile"><span class="reps">${s.reps}</span> <span class="unit">${s.reps === 1 ? 'rep' : 'reps'}</span></span>`).join(' ');
+  const groups = [];
+  sets.forEach(s => {
+    if (groups.at(-1)?.weight === s.weight) groups.at(-1).reps.push(s.reps);
+    else groups.push({ weight: s.weight, reps: [s.reps] });
+  });
+  return groups.map(({ weight, reps }) => `
+    <span class="set-tile weighted">
+      <span class="load">${weight} <span class="unit">${SETTINGS.unit}</span></span>
+      <span class="tile-reps">${reps.map(r => repsHtml(r)).join(' ')}</span>
+    </span>
+  `).join('');
 }
 
 // ---- Weekly grid ----
@@ -3002,7 +3016,7 @@ function liftHtml(name, lift, bodyweight) {
     <div class="lift">
       ${focused ? `
         <span class="lift-count">${plural(lift.sets.length, 'set')}</span>
-        <span class="set-tiles">${lift.sets.map(s => setTileHtml(s, bodyweight)).join(' ')}</span>
+        <span class="set-tiles">${setTilesHtml(lift.sets, bodyweight)}</span>
         ${bestYet}
       ` : `
         <button class="lift-name" data-history="lift" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>

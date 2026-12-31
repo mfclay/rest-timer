@@ -110,6 +110,14 @@ test('an exercise without weight is measured by reps', async ({ app }) => {
   await expect(app.page.locator('.chart-label').first()).toHaveText('18 reps');
 });
 
+test('sets in a row at the same weight share a tile', async ({ app }) => {
+  await app.open({ store: { 'rt-history': [lift('2026-12-10T09:00:00', 'Bench', '60x12 80x12 80x10 60x15')] } });
+  await openHistory(app);
+  await app.page.locator('.week-row', { hasText: 'Bench' }).click();
+  await expect(app.page.locator('.lift-count')).toHaveText('4 sets');
+  await expect(app.page.locator('.set-tile')).toHaveText([/^\s*60 lb\s*×12\s*$/, /^\s*80 lb\s*×12\s*×10\s*$/, /^\s*60 lb\s*×15\s*$/]); // in the order they were done
+});
+
 test('picking an exercise narrows the chart, calendar and list to it', async ({ app }) => {
   await app.open({ store: { 'rt-history': [
     lift('2026-08-05T09:00:00', 'Bench', '95x10'), lift('2026-12-01T09:00:00', 'Bench', '100x10'), lift('2026-12-02T09:00:00', 'Row', '50x10'),
@@ -122,7 +130,7 @@ test('picking an exercise narrows the chart, calendar and list to it', async ({ 
   await expect(app.page.locator('.stat-tiles .stat')).toHaveText([/90 ×12\s*last time, Dec 8/, /100 ×10\s*all-time best, Dec 1/, /2\s*sessions in this range/]);
   await expect(app.page.locator('.chart-dot')).toHaveCount(2);
   await expect(app.page.locator('#history-side .cal-day.worked')).toHaveText(['1', '8']);
-  await expect(app.page.locator('.set-tiles')).toHaveText([/×10\s*90 lb\s*×12\s*90 lb/, /×10\s*100 lb/]);
+  await expect(app.page.locator('.set-tiles')).toHaveText([/^\s*90 lb\s*×10\s*×12\s*$/, /^\s*100 lb\s*×10\s*$/]);
   await range(app, 'All');
   await expect(app.page.locator('.chart-dot')).toHaveCount(3);
   await expect(app.page.locator('.chart-line')).toHaveCount(1); // no line across the long break
