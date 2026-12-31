@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
   Generated file: do not edit. Change the files in src/, then run: npm run build
-  Version: 1.7.0
-  Source hash: 703228f34782955b600c3f367bd541f42beac6b1f8076b3fa7e8e440cb4329ab
+  Version: 1.8.0
+  Source hash: c8e85166fcb8c633cc0b8387baca9f3ddfa8591a490978ee5e1dee6afd5d5632
 -->
 <html lang="en">
 <head>
@@ -34,6 +34,7 @@
     --amber: #F2B84B;
     --red: #E15A5A;
     --blue: #5B8DEF;
+    --violet: #A99BFF;
     --selected: #2b3247;
     --selected-border: #3a4360;
     --radius: 10px;
@@ -744,11 +745,12 @@
   button.week-row:hover .week-go { opacity: 1; }
 
   /* One exercise */
-  .focus-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
-  .focus-head h2 { font-size: 17px; font-weight: 500; margin-right: auto; }
+  .focus-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 10px 0 16px; }
+  .focus-head h2 { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin-right: auto; overflow-wrap: anywhere; }
   .progress-chart { display: block; width: 100%; margin-bottom: 22px; cursor: pointer; }
   .progress-chart text { font-size: 11px; fill: var(--text-dim); }
   .progress-chart .chart-label { font-size: 12px; fill: var(--text); }
+  .chart-label .reps { fill: var(--violet); }
   .chart-grid { stroke: var(--border); }
   .chart-cross { stroke: rgba(255,255,255,0.3); }
   .chart-line { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -787,9 +789,16 @@
   .lift-name { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.lift-name:hover, button.detail-group-name:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   .lift-sets { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; text-align: right; white-space: nowrap; }
-  .lifts.one .lift-name { flex-shrink: 0; }
-  .lifts.one .lift-sets { white-space: normal; }
-  .lifts.one .lift-sets span { white-space: nowrap; margin-left: 10px; }
+  .lifts.one .lift { align-items: center; gap: 14px; }
+  .lift-count { width: 44px; flex-shrink: 0; font-size: 12px; color: var(--text-dim); }
+  .set-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; font-family: 'JetBrains Mono', monospace; }
+  .set-tile { display: flex; flex-direction: column; align-items: center; min-width: 58px; padding: 5px 6px 6px; border-radius: 8px; background: var(--bg-card); line-height: 1.25; }
+  .set-tile .reps { font-size: 18px; }
+  .set-tile .load { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .set { white-space: nowrap; }
+  .reps { color: var(--violet); font-weight: 600; }
+  .times { font-size: 0.85em; opacity: 0.7; margin-right: 0.08em; }
+  .set-tile .times, .stat .times { font-size: 0.7em; }
   .lift-trend { width: 12px; flex-shrink: 0; text-align: center; font-size: 10px; color: var(--text-dim); }
   .lift-trend.up { color: var(--green); }
   .best-yet { background: rgba(93,202,165,0.18); border-radius: 4px; padding: 1px 6px; font-size: 11px; white-space: nowrap; }
@@ -1138,6 +1147,10 @@
     .phone-totals .history-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; }
     .phone-totals .stat { background: var(--bg-card); border-radius: var(--radius); padding: 10px 12px; }
     .stat .num { font-size: 17px; }
+    .focus-head h2 { flex: 1 0 100%; font-size: 27px; }
+    .lift-count { display: none; }
+    .lifts.one .lift { gap: 10px; }
+    .set-tile { min-width: 50px; }
     .week-row { grid-template-columns: 96px minmax(0, 1fr) 8px; gap: 6px; padding: 5px 0; }
     .week-cells { gap: 1px; }
     .week-cells i { height: 18px; }
@@ -1507,8 +1520,8 @@
 <script>
 // Shown in Settings, under Data, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
-const APP_VERSION = '1.7.0';
-const APP_BUILD = '703228f';
+const APP_VERSION = '1.8.0';
+const APP_BUILD = 'c8e8516';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
@@ -2635,7 +2648,20 @@ function measureLifts(entries) {
   }));
   return [...exercises.values()].sort((a, b) => b.days.size - a.days.size);
 }
-function setText(set, bodyweight) { return bodyweight ? plural(set.reps, 'rep') : `${set.weight} × ${set.reps}`; }
+// Reps are violet everywhere in History, so they're never mistaken for the weight.
+// The tag is tspan inside the chart.
+function repsHtml(reps, tag = 'span') { return `<${tag} class="reps"><${tag} class="times">×</${tag}>${escapeHtml(reps ?? '—')}</${tag}>`; }
+function setHtml(set, bodyweight, tag = 'span') {
+  return bodyweight
+    ? `<${tag} class="set"><${tag} class="reps">${escapeHtml(set.reps ?? '—')}</${tag}> ${set.reps === 1 ? 'rep' : 'reps'}</${tag}>`
+    : `<${tag} class="set">${escapeHtml(set.weight ?? '—')} ${repsHtml(set.reps, tag)}</${tag}>`;
+}
+// One exercise's list has room to put the reps above the weight
+function setTileHtml(set, bodyweight) {
+  return bodyweight
+    ? `<span class="set-tile"><span class="reps">${set.reps}</span> <span class="load">${set.reps === 1 ? 'rep' : 'reps'}</span></span>`
+    : `<span class="set-tile">${repsHtml(set.reps)} <span class="load">${set.weight} ${SETTINGS.unit}</span></span>`;
+}
 
 // ---- Weekly grid ----
 // rows: [{ name, action, value, count(entry), unit }]. A row with an action is a button.
@@ -2674,7 +2700,7 @@ function weekGridHtml(entries, rows, from) {
 }
 
 // ---- Chart ----
-// points: [{ time, value, label, detail }], oldest first
+// points: [{ time, value, label, tip, detail }], oldest first. label is SVG, tip and detail are HTML.
 function progressChartHtml(points, { width, from, title, zeroBased }) {
   const height = 200;
   const pad = { left: 44, right: 64, top: 24, bottom: 24 };
@@ -2716,9 +2742,9 @@ function progressChartHtml(points, { width, from, title, zeroBased }) {
   // Name the last point, and the highest if it's far enough away to have room
   const latest = points[points.length - 1];
   const peak = points.reduce((a, b) => (b.value > a.value ? b : a));
-  let labels = `<text class="chart-label" x="${n(x(latest.time) + 9)}" y="${n(y(latest.value) + 4)}">${escapeHtml(latest.label)}</text>`;
+  let labels = `<text class="chart-label" x="${n(x(latest.time) + 9)}" y="${n(y(latest.value) + 4)}">${latest.label}</text>`;
   if (x(latest.time) - x(peak.time) > 70) {
-    labels += `<text class="chart-label" text-anchor="middle" x="${n(Math.max(pad.left + 24, x(peak.time)))}" y="${n(y(peak.value) - 10)}">${escapeHtml(peak.label)}</text>`;
+    labels += `<text class="chart-label" text-anchor="middle" x="${n(Math.max(pad.left + 24, x(peak.time)))}" y="${n(y(peak.value) - 10)}">${peak.label}</text>`;
   }
   const spots = escapeHtml(JSON.stringify(points.map(p => ({ ...p, x: x(p.time) }))));
   return `<svg class="progress-chart" viewBox="0 0 ${width} ${height}" height="${height}" role="img" aria-label="${escapeHtml(title)}. Every value is in the list below." data-spots="${spots}">
@@ -2726,9 +2752,9 @@ function progressChartHtml(points, { width, from, title, zeroBased }) {
 }
 
 // ---- Tooltip, for the grid's cells and the chart ----
-function showHistoryTip(title, sub, x, y, below) {
+function showHistoryTip(titleHtml, subHtml, x, y, below) {
   const tip = document.getElementById('history-tip');
-  tip.innerHTML = `<b>${escapeHtml(title)}</b>${escapeHtml(sub)}`;
+  tip.innerHTML = `<b>${titleHtml}</b>${subHtml}`;
   tip.hidden = false;
   const left = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, x - tip.offsetWidth / 2));
   const above = y - tip.offsetHeight - 14;
@@ -2748,14 +2774,14 @@ function trackHistoryTip(e) {
   const cell = e.target.closest('[data-tip]');
   const chart = e.target.closest('.progress-chart');
   if (cell) {
-    showHistoryTip(cell.dataset.tip, cell.dataset.tipSub, e.clientX, e.clientY);
+    showHistoryTip(escapeHtml(cell.dataset.tip), escapeHtml(cell.dataset.tipSub), e.clientX, e.clientY);
   } else if (chart) {
     const spot = nearestSpot(chart, e.clientX);
     const cross = chart.querySelector('.chart-cross');
     cross.setAttribute('x1', spot.x);
     cross.setAttribute('x2', spot.x);
     cross.setAttribute('visibility', 'visible');
-    showHistoryTip(spot.label, `${shortDate(spot.time)}: ${spot.detail}`, e.clientX, chart.getBoundingClientRect().bottom, true);
+    showHistoryTip(spot.tip, `${shortDate(spot.time)}: ${spot.detail}`, e.clientX, chart.getBoundingClientRect().bottom, true);
   } else {
     hideHistoryTip();
   }
@@ -2837,8 +2863,8 @@ function segmentedHtml(action, options, current) {
   return options.map(([value, text]) =>
     `<button data-history="${action}" data-value="${value}" aria-pressed="${value === current}">${text}</button>`).join('');
 }
-function statHtml(value, label) {
-  return `<div class="stat"><div class="num">${escapeHtml(value)}</div><div class="lbl">${escapeHtml(label)}</div></div>`;
+function statHtml(valueHtml, label) {
+  return `<div class="stat"><div class="num">${valueHtml}</div><div class="lbl">${escapeHtml(label)}</div></div>`;
 }
 function historyTotalsHtml(entries, from) {
   const oldest = entries.length ? entries[entries.length - 1].session.startTime : Date.now();
@@ -2867,7 +2893,10 @@ function overviewHtml(ranged, exercises, from) {
   `;
 }
 function focusHeadHtml(name, extra = '') {
-  return `<div class="focus-head"><button class="history-btn" id="history-back" data-history="everything">&larr; Everything</button><h2>${escapeHtml(name)}</h2>${extra}</div>`;
+  return `
+    <button class="history-btn" id="history-back" data-history="everything">&larr; Everything</button>
+    <div class="focus-head"><h2>${escapeHtml(name)}</h2>${extra}</div>
+  `;
 }
 function coreProgressHtml(listed, from) {
   const kinds = new Map();
@@ -2887,18 +2916,20 @@ function liftProgressHtml(listed, all, exercises, from, main) {
   const ever = all.filter(e => e.lifts.has(name)); // newest first
   const latest = ever[0];
   const record = ever.reduce((a, b) => (b.lifts.get(name).score >= a.lifts.get(name).score ? b : a));
-  const best = e => setText(e.lifts.get(name).best, bodyweight);
+  const best = (e, tag) => setHtml(e.lifts.get(name).best, bodyweight, tag);
 
   let caption;
   if (bodyweight) caption = byBest ? 'Most reps in one set, each session' : 'Reps added up for each session';
   else caption = byBest ? `Best set each session, as an estimated one-rep max (${SETTINGS.unit}), so extra reps count too` : `Weight × reps, added up for each session (${SETTINGS.unit})`;
   const points = [...listed].reverse().map(e => {
     const lift = e.lifts.get(name);
+    const total = `${lift.total.toLocaleString()} ${bodyweight ? 'reps' : SETTINGS.unit}`;
     return {
       time: e.session.startTime,
       value: byBest ? lift.score : lift.total,
-      label: byBest ? best(e) : `${lift.total.toLocaleString()} ${bodyweight ? 'reps' : SETTINGS.unit}`,
-      detail: lift.sets.map(s => setText(s, bodyweight).replaceAll(' ', '\u00a0')).join(', '), // don't wrap inside a set
+      label: byBest ? best(e, 'tspan') : total,
+      tip: byBest ? best(e) : total,
+      detail: lift.sets.map(s => setHtml(s, bodyweight)).join(', '),
     };
   });
   const width = Math.max(280, main.clientWidth - parseFloat(getComputedStyle(main).paddingLeft) - parseFloat(getComputedStyle(main).paddingRight));
@@ -2966,12 +2997,18 @@ function sessionCardHtml(entry, exercises) {
 function liftHtml(name, lift, bodyweight) {
   const focused = !!historyView.focus;
   const [mark, meaning] = { 1: ['▲', 'Better than last time'], 0: ['=', 'Same as last time'], '-1': ['▼', 'Lower than last time'] }[lift.trend] ?? ['', ''];
-  const sets = focused ? lift.sets.map(s => `<span>${setText(s, bodyweight)}</span>`).join(' ') : setText(lift.best, bodyweight);
+  const bestYet = lift.isBest ? '<span class="best-yet">Best yet</span>' : '';
   return `
     <div class="lift">
-      ${focused ? `<span class="lift-name">${plural(lift.sets.length, 'set')}</span>` : `<button class="lift-name" data-history="lift" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>`}
-      ${lift.isBest ? '<span class="best-yet">Best yet</span>' : ''}
-      <span class="lift-sets">${sets}</span>
+      ${focused ? `
+        <span class="lift-count">${plural(lift.sets.length, 'set')}</span>
+        <span class="set-tiles">${lift.sets.map(s => setTileHtml(s, bodyweight)).join(' ')}</span>
+        ${bestYet}
+      ` : `
+        <button class="lift-name" data-history="lift" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>
+        ${bestYet}
+        <span class="lift-sets">${setHtml(lift.best, bodyweight)}</span>
+      `}
       <span class="lift-trend ${lift.trend > 0 ? 'up' : ''}" title="${meaning}" ${meaning ? `role="img" aria-label="${meaning}"` : ''}>${mark}</span>
     </div>
   `;
@@ -2995,7 +3032,7 @@ function sessionDetailHtml(entry, isBodyweight) {
         </div>
         ${sets.map(set => `
           <div class="detail-set">
-            <span>${escapeHtml(set.weight ?? '—')} × ${escapeHtml(set.reps ?? '—')}</span>
+            ${setHtml(set, isBodyweight(name))}
             <span class="detail-set-rest">${set.restAfter ? `rest ${fmtTime(Number(set.restAfter))}` : '—'}</span>
           </div>
         `).join('')}

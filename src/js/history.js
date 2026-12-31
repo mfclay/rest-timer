@@ -74,8 +74,8 @@ function segmentedHtml(action, options, current) {
   return options.map(([value, text]) =>
     `<button data-history="${action}" data-value="${value}" aria-pressed="${value === current}">${text}</button>`).join('');
 }
-function statHtml(value, label) {
-  return `<div class="stat"><div class="num">${escapeHtml(value)}</div><div class="lbl">${escapeHtml(label)}</div></div>`;
+function statHtml(valueHtml, label) {
+  return `<div class="stat"><div class="num">${valueHtml}</div><div class="lbl">${escapeHtml(label)}</div></div>`;
 }
 function historyTotalsHtml(entries, from) {
   const oldest = entries.length ? entries[entries.length - 1].session.startTime : Date.now();
@@ -104,7 +104,10 @@ function overviewHtml(ranged, exercises, from) {
   `;
 }
 function focusHeadHtml(name, extra = '') {
-  return `<div class="focus-head"><button class="history-btn" id="history-back" data-history="everything">&larr; Everything</button><h2>${escapeHtml(name)}</h2>${extra}</div>`;
+  return `
+    <button class="history-btn" id="history-back" data-history="everything">&larr; Everything</button>
+    <div class="focus-head"><h2>${escapeHtml(name)}</h2>${extra}</div>
+  `;
 }
 function coreProgressHtml(listed, from) {
   const kinds = new Map();
@@ -124,18 +127,20 @@ function liftProgressHtml(listed, all, exercises, from, main) {
   const ever = all.filter(e => e.lifts.has(name)); // newest first
   const latest = ever[0];
   const record = ever.reduce((a, b) => (b.lifts.get(name).score >= a.lifts.get(name).score ? b : a));
-  const best = e => setText(e.lifts.get(name).best, bodyweight);
+  const best = (e, tag) => setHtml(e.lifts.get(name).best, bodyweight, tag);
 
   let caption;
   if (bodyweight) caption = byBest ? 'Most reps in one set, each session' : 'Reps added up for each session';
   else caption = byBest ? `Best set each session, as an estimated one-rep max (${SETTINGS.unit}), so extra reps count too` : `Weight × reps, added up for each session (${SETTINGS.unit})`;
   const points = [...listed].reverse().map(e => {
     const lift = e.lifts.get(name);
+    const total = `${lift.total.toLocaleString()} ${bodyweight ? 'reps' : SETTINGS.unit}`;
     return {
       time: e.session.startTime,
       value: byBest ? lift.score : lift.total,
-      label: byBest ? best(e) : `${lift.total.toLocaleString()} ${bodyweight ? 'reps' : SETTINGS.unit}`,
-      detail: lift.sets.map(s => setText(s, bodyweight).replaceAll(' ', '\u00a0')).join(', '), // don't wrap inside a set
+      label: byBest ? best(e, 'tspan') : total,
+      tip: byBest ? best(e) : total,
+      detail: lift.sets.map(s => setHtml(s, bodyweight)).join(', '),
     };
   });
   const width = Math.max(280, main.clientWidth - parseFloat(getComputedStyle(main).paddingLeft) - parseFloat(getComputedStyle(main).paddingRight));
@@ -203,12 +208,18 @@ function sessionCardHtml(entry, exercises) {
 function liftHtml(name, lift, bodyweight) {
   const focused = !!historyView.focus;
   const [mark, meaning] = { 1: ['▲', 'Better than last time'], 0: ['=', 'Same as last time'], '-1': ['▼', 'Lower than last time'] }[lift.trend] ?? ['', ''];
-  const sets = focused ? lift.sets.map(s => `<span>${setText(s, bodyweight)}</span>`).join(' ') : setText(lift.best, bodyweight);
+  const bestYet = lift.isBest ? '<span class="best-yet">Best yet</span>' : '';
   return `
     <div class="lift">
-      ${focused ? `<span class="lift-name">${plural(lift.sets.length, 'set')}</span>` : `<button class="lift-name" data-history="lift" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>`}
-      ${lift.isBest ? '<span class="best-yet">Best yet</span>' : ''}
-      <span class="lift-sets">${sets}</span>
+      ${focused ? `
+        <span class="lift-count">${plural(lift.sets.length, 'set')}</span>
+        <span class="set-tiles">${lift.sets.map(s => setTileHtml(s, bodyweight)).join(' ')}</span>
+        ${bestYet}
+      ` : `
+        <button class="lift-name" data-history="lift" data-value="${escapeHtml(name)}">${escapeHtml(name)}</button>
+        ${bestYet}
+        <span class="lift-sets">${setHtml(lift.best, bodyweight)}</span>
+      `}
       <span class="lift-trend ${lift.trend > 0 ? 'up' : ''}" title="${meaning}" ${meaning ? `role="img" aria-label="${meaning}"` : ''}>${mark}</span>
     </div>
   `;
@@ -232,7 +243,7 @@ function sessionDetailHtml(entry, isBodyweight) {
         </div>
         ${sets.map(set => `
           <div class="detail-set">
-            <span>${escapeHtml(set.weight ?? '—')} × ${escapeHtml(set.reps ?? '—')}</span>
+            ${setHtml(set, isBodyweight(name))}
             <span class="detail-set-rest">${set.restAfter ? `rest ${fmtTime(Number(set.restAfter))}` : '—'}</span>
           </div>
         `).join('')}
