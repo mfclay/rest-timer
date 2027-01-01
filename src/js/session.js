@@ -47,11 +47,7 @@ function editSetByIndex(idx) {
     exCustom.value = '';
   }
 
-  const weights = [...(SETTINGS.quickWeights[set.exercise] || [])];
-  if (set.weight != null && !weights.includes(set.weight)) weights.push(set.weight);
-  weights.sort((a, b) => a - b);
-  const weightSel = document.getElementById('edit-weight');
-  weightSel.innerHTML = weights.map(w => `<option value="${w}" ${w === set.weight ? 'selected' : ''}>${w}</option>`).join('');
+  showEditWeights(set.exercise, set.weight);
 
   const reps = [...SETTINGS.quickReps];
   if (set.reps != null && !reps.includes(set.reps)) reps.push(set.reps);
@@ -62,17 +58,23 @@ function editSetByIndex(idx) {
   openModal('edit-set-modal');
 }
 
+// The exercise's quick weights, plus the selected one if it isn't among them
+function showEditWeights(exercise, selected) {
+  const weights = [...(SETTINGS.quickWeights[exercise] || [])];
+  if (selected != null && !weights.includes(selected)) weights.push(selected);
+  weights.sort((a, b) => a - b);
+  document.getElementById('edit-weight').innerHTML = weights.map(w => `<option value="${w}" ${w === selected ? 'selected' : ''}>${w}</option>`).join('');
+}
+
 function onEditExerciseChange() {
   const sel = document.getElementById('edit-exercise-select');
   const custom = document.getElementById('edit-exercise-custom');
   const isCustom = sel.value === '__custom__';
   custom.style.display = isCustom ? '' : 'none';
   if (isCustom) { custom.value = ''; custom.focus(); }
-  // Refresh weight options for the newly selected exercise
-  const ex = isCustom ? null : sel.value;
-  const weights = [...(SETTINGS.quickWeights[ex] || [])];
-  weights.sort((a, b) => a - b);
-  document.getElementById('edit-weight').innerHTML = weights.map(w => `<option value="${w}">${w}</option>`).join('');
+  // Offer the new exercise's weights, but keep the one already selected: it's what was lifted
+  const weight = parseFloat(document.getElementById('edit-weight').value);
+  showEditWeights(isCustom ? null : sel.value, isNaN(weight) ? null : weight);
 }
 
 function saveEditedSet() {

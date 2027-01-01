@@ -118,3 +118,34 @@ test('names with quotes, backslashes and markup work in every button', async ({ 
   expect(Object.keys((await app.settings()).targets)).toEqual(['Row']);
   await expect(app.page.locator('img')).toHaveCount(0);
 });
+
+test('changing a set\'s exercise keeps the weight that was lifted', async ({ app }) => {
+  await app.open();
+  await app.page.evaluate(() => { selectExercise('Squat'); selectWeight(225); });
+  await app.press('Space');
+  await app.press('Space');
+  await app.press('e');
+  const exercise = app.page.locator('#edit-exercise-select');
+  const weight = app.page.locator('#edit-weight');
+
+  // Bench has no 225 among its quick weights
+  await exercise.selectOption('Bench');
+  await expect(weight).toHaveValue('225');
+  await expect(weight.locator('option')).toHaveText(['135', '155', '175', '185', '205', '225']);
+  await exercise.selectOption('__custom__');
+  await expect(weight).toHaveValue('225');
+  await app.page.fill('#edit-exercise-custom', 'Leg press');
+  await app.page.locator('#edit-set-modal').getByRole('button', { name: 'Save' }).click();
+  expect((await app.state()).setsThisSession[0]).toMatchObject({ exercise: 'Leg press', weight: 225 });
+});
+
+test('a weight picked in Edit set stays picked when the exercise changes', async ({ app }) => {
+  await app.open();
+  await app.press('Space');
+  await app.press('Space');
+  await app.press('e');
+  await app.page.locator('#edit-weight').selectOption('30');
+  await app.page.locator('#edit-exercise-select').selectOption('Incline Curl');
+  await app.page.locator('#edit-set-modal').getByRole('button', { name: 'Save' }).click();
+  expect((await app.state()).setsThisSession[0]).toMatchObject({ exercise: 'Incline Curl', weight: 30 });
+});

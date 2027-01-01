@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
   Generated file: do not edit. Change the files in src/, then run: npm run build
-  Version: 1.8.1
-  Source hash: 2651a1fec51f39996645b33e99b157f72338a3591ca71fbe39f85c79c708ca16
+  Version: 1.8.2
+  Source hash: 464ba875d246f402740b99cb8a47e8f2b8821a18643962d427b0125a0e666170
 -->
 <html lang="en">
 <head>
@@ -1524,8 +1524,8 @@
 <script>
 // Shown in Settings, under Data, to tell which version a phone is running. The build
 // fills these in: the version from package.json, and the start of the source hash.
-const APP_VERSION = '1.8.1';
-const APP_BUILD = '2651a1f';
+const APP_VERSION = '1.8.2';
+const APP_BUILD = '464ba87';
 
 // ============== DEFAULTS ==============
 // Edit these to change the out-of-the-box configuration.
@@ -2045,11 +2045,7 @@ function editSetByIndex(idx) {
     exCustom.value = '';
   }
 
-  const weights = [...(SETTINGS.quickWeights[set.exercise] || [])];
-  if (set.weight != null && !weights.includes(set.weight)) weights.push(set.weight);
-  weights.sort((a, b) => a - b);
-  const weightSel = document.getElementById('edit-weight');
-  weightSel.innerHTML = weights.map(w => `<option value="${w}" ${w === set.weight ? 'selected' : ''}>${w}</option>`).join('');
+  showEditWeights(set.exercise, set.weight);
 
   const reps = [...SETTINGS.quickReps];
   if (set.reps != null && !reps.includes(set.reps)) reps.push(set.reps);
@@ -2060,17 +2056,23 @@ function editSetByIndex(idx) {
   openModal('edit-set-modal');
 }
 
+// The exercise's quick weights, plus the selected one if it isn't among them
+function showEditWeights(exercise, selected) {
+  const weights = [...(SETTINGS.quickWeights[exercise] || [])];
+  if (selected != null && !weights.includes(selected)) weights.push(selected);
+  weights.sort((a, b) => a - b);
+  document.getElementById('edit-weight').innerHTML = weights.map(w => `<option value="${w}" ${w === selected ? 'selected' : ''}>${w}</option>`).join('');
+}
+
 function onEditExerciseChange() {
   const sel = document.getElementById('edit-exercise-select');
   const custom = document.getElementById('edit-exercise-custom');
   const isCustom = sel.value === '__custom__';
   custom.style.display = isCustom ? '' : 'none';
   if (isCustom) { custom.value = ''; custom.focus(); }
-  // Refresh weight options for the newly selected exercise
-  const ex = isCustom ? null : sel.value;
-  const weights = [...(SETTINGS.quickWeights[ex] || [])];
-  weights.sort((a, b) => a - b);
-  document.getElementById('edit-weight').innerHTML = weights.map(w => `<option value="${w}">${w}</option>`).join('');
+  // Offer the new exercise's weights, but keep the one already selected: it's what was lifted
+  const weight = parseFloat(document.getElementById('edit-weight').value);
+  showEditWeights(isCustom ? null : sel.value, isNaN(weight) ? null : weight);
 }
 
 function saveEditedSet() {
